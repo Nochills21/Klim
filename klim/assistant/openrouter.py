@@ -35,7 +35,14 @@ def post(key: str, body: dict, timeout: float = 90) -> dict:
             pass
         raise OpenRouterError(e.code, str(msg)) from None
     except urllib.error.URLError as e:
-        raise OpenRouterError(0, f"connection failed: {e.reason}") from None
+        reason = getattr(e, "reason", e)
+        if isinstance(reason, TimeoutError):
+            raise OpenRouterError(0, f"timed out after {timeout:g}s") from None
+        raise OpenRouterError(0, f"connection failed: {reason}") from None
+    except TimeoutError:
+        raise OpenRouterError(0, f"timed out after {timeout:g}s") from None
+    except OSError as e:
+        raise OpenRouterError(0, f"connection failed: {e}") from None
     if "error" in data and not data.get("choices"):
         err = data["error"]
         raise OpenRouterError(int(err.get("code", 500)) if str(err.get("code", "")).isdigit() else 500,

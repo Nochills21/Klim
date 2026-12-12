@@ -978,6 +978,31 @@ class MainWindow(QMainWindow):
             self.log("OBSERVER", "questions are sent to the provider only after :consent yes (type :consent to read)")
             self.js("G.say('KEY ACCEPTED · :CONSENT TO ENABLE')")
             return
+        if text.lower().startswith(":confirm") or text.lower().startswith(":cancel"):
+            parts = text.split()
+            if len(parts) < 2 or not parts[1].isdigit():
+                self.log("OBSERVER", "usage: :confirm <id> or :cancel <id> (see :pending)")
+                return
+            if text.lower().startswith(":cancel"):
+                out = self.observer.cancel(int(parts[1]))
+                self.log("OBSERVER", f"cancelled pending action {parts[1]}" if out["found"]
+                                       else f"no pending action {parts[1]}")
+                return
+            out = self.observer.confirm(int(parts[1]))
+            if out.get("ok"):
+                self.log("OBSERVER", f"confirmed {out['tool']}: {json.dumps(out['result'], default=str)[:300]}")
+            else:
+                self.log("OBSERVER", out.get("error", "confirmation failed"), "alert")
+            self.push_state()
+            return
+        if text.lower() == ":pending":
+            rows = self.observer.pending_actions()
+            if not rows:
+                self.log("OBSERVER", "no action is waiting for confirmation")
+            for row in rows:
+                self.log("OBSERVER", f"#{row['id']} {row['tool']} {json.dumps(row['arguments'], default=str)[:200]} "
+                                       f"({row['age_s']}s) - :confirm {row['id']} or :cancel {row['id']}")
+            return
         if text.lower().startswith(":punch "):
             if self.attendance is None:
                 self.log("ATTENDANCE", "face memory is unavailable, so attendance cannot run")
@@ -1234,7 +1259,7 @@ class MainWindow(QMainWindow):
                 "proc": f"{self._proc.memory_info().rss / 2**20:.0f}",
                 "provider": "DIRECTML" if "Dml" in prov else ("CPU" if prov else "IDLE"),
                 "gpu": self.args.gpu_name,
-                "observer": ("BUSY" if self.observer.busy else "READY" if self.observer.provider != "none" else "NO KEY")
+                "observer": self.observer.status()["label"]
                 + (f" · ${self.observer.spent:.4f}" if self.observer.spent else ""),
                 "watches": sum(1 for w in self.hub.watches.values() if w.active),
                 "uptime": f"{up // 3600:02d}:{up % 3600 // 60:02d}:{up % 60:02d}"}

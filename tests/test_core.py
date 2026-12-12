@@ -83,6 +83,8 @@ class TestCorePipeline(unittest.TestCase):
             self.assertFalse(schema["additionalProperties"])
             out = obs.execute(t["name"], args[t["name"]])
             json.dumps(out, default=str)
+            if isinstance(out, dict) and out.get("pending_confirmation"):
+                self.assertTrue(obs.confirm(out["pending_confirmation"])["ok"])
         self.assertTrue(hub.display.web)
         self.assertEqual(hub.display.style, "machine")
         self.assertTrue(feed.settings.small_faces)

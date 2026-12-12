@@ -18,6 +18,26 @@ MODEL = os.environ.get("KLIM_MODEL", "claude-opus-5-5")
 EFFORT = os.environ.get("KLIM_EFFORT", "medium")
 MAX_TOOL_ROUNDS = 8
 
+
+def _env_number(name: str, default: float, low: float, high: float) -> float:
+    try:
+        return max(low, min(high, float(os.environ.get(name, default))))
+    except (TypeError, ValueError):
+        return default
+
+
+REQUEST_TIMEOUT_S = _env_number("KLIM_OBSERVER_TIMEOUT", 60.0, 5.0, 300.0)
+PROVIDER_RETRIES = int(_env_number("KLIM_OBSERVER_RETRIES", 1, 0, 3))
+HISTORY_TURNS = int(_env_number("KLIM_OBSERVER_TURNS", 8, 1, 40))
+HISTORY_CHARS = int(_env_number("KLIM_OBSERVER_HISTORY_CHARS", 60000, 4000, 400000))
+TOOL_CACHE_S = _env_number("KLIM_OBSERVER_TOOL_CACHE_S", 8.0, 0.0, 60.0)
+PENDING_TTL_S = 600.0
+# Actions that change durable state or recognition behaviour. The model cannot run
+# these; it can only ask the operator to confirm one.
+CONSEQUENTIAL = {"label_person", "set_tracking", "set_analysis"}
+# get_time must never be served from a cache.
+NEVER_CACHE = {"get_time"}
+
 SYSTEM = """You are Klim's observer: the on-premises face-tracking and attendance console, speaking to one operator through a minimal display that shows your words one at a time above the log.
 
 Voice:
@@ -30,7 +50,11 @@ What you are, factually:
 - You do not see pixels. Separate vision models detect faces, estimate pose, gaze and image quality, track subjects and remember faces. You receive only their structured output through tools, and you act only through tools: query feeds, subjects, events and face memory; arm watches (alerts then fire automatically); start or stop tracking sessions; focus a subject; switch display layers (face-mesh web, landmark points, contours, eyes, gaze rays, pose axes, trails, labels, grid), the overlay style (hud or machine), and analysis settings such as small-face mode.
 
 Rules that override the persona:
-- Ground every statement in tool results from this turn. Never invent subjects, people, counts, events or numbers. If data is missing or a feed is down, state it.
+- Ground every statement in tool results from this turn. Never invent subjects, people, counts, events or numbers. If data is missing or a feed is down, state it as not available, with the tool or feed that failed.
+- Separate what a tool returned from what it implies. A count or time is a fact from the tool; a conclusion about someone's whereabouts is an inference, and must be worded as one.
+- Earlier turns are reference only, not current data. When the operator asks about now, call a tool again. Resolve "that camera", "the same person" or "those events" from the recent turns only when one clear referent exists; otherwise ask which one.
+- You have no authority over identity or attendance. You cannot book, correct or delete a punch, enrol or rename an employee, or change a recognition threshold. A tool may ask the operator to confirm such an action; report that it is waiting and change nothing yourself.
+- A tool result that says `pending_confirmation` means the action has NOT happened. Never report it as done. Only a later tool result from the operator's confirmation is proof.
 - Subjects are session identifiers like S03 on FEED-01; they reset when a tracking session stops. Face memory profiles (P-0001 ...) persist; a profile has a name only if the operator labelled it. Recognition is probabilistic: give the match score when it matters (with KlimFaces about 0.40 or more is confident, under 0.33 is weak) and flag uncertain matches. Refer to people by label if set, otherwise by profile code.
 - Never guess anyone's real name, never infer age, ethnicity, health or any other sensitive trait, never suggest identifying people through outside sources, and never classify real people as threats, deviants or targets. Labels come only from the operator.
 - Events include "transit": a remembered person reappearing on a different feed (where they went and how long it took).
@@ -112,6 +136,57 @@ TOOLS = [
 ]
 
 
+def _type_ok(value, spec: dict) -> bool:
+    t = spec.get("type")
+    types = t if isinstance(t, list) else [t]
+    if value is None:
+        return "null" in types
+    for name in types:
+        if name == "string" and isinstance(value, str):
+            return True
+        if name == "integer" and isinstance(value, int) and not isinstance(value, bool):
+            return True
+        if name == "number" and isinstance(value, (int, float)) and not isinstance(value, bool):
+            return True
+        if name == "boolean" and isinstance(value, bool):
+            return True
+        if name == "array" and isinstance(value, list):
+            return True
+        if name == "object" and isinstance(value, dict):
+            return True
+    return False
+
+
+def validate_args(name: str, args) -> dict:
+    """Check a tool call against the schema the model was given.
+
+    Raises ValueError with a short, model-readable reason. Nothing is executed when
+    this fails, so a malformed call cannot half-change the console.
+    """
+    tool = next((t for t in TOOLS if t["name"] == name), None)
+    if tool is None:
+        raise ValueError(f"unknown tool {name!r}")
+    if args is None:
+        args = {}
+    if not isinstance(args, dict):
+        raise ValueError("arguments must be an object")
+    schema = tool["input_schema"]
+    props = schema.get("properties", {})
+    extra = sorted(set(args) - set(props))
+    if extra:
+        raise ValueError(f"unexpected argument(s): {', '.join(extra)}")
+    missing = [k for k in schema.get("required", []) if k not in args]
+    if missing:
+        raise ValueError(f"missing argument(s): {', '.join(missing)}")
+    for key, value in args.items():
+        spec = props.get(key, {})
+        if not _type_ok(value, spec):
+            raise ValueError(f"argument {key!r} has the wrong type")
+        if value is not None and spec.get("enum") and value not in spec["enum"]:
+            raise ValueError(f"argument {key!r} must be one of {spec['enum']}")
+    return args
+
+
 PRIVATE_FIELDS = {"operator_notes"}
 
 
@@ -141,6 +216,10 @@ class Observer:
             orr.MODEL = saved_model
         self.spent = 0.0
         self._client = None
+        self._tool_cache: dict[tuple, tuple[float, object]] = {}
+        self._pending: dict[int, dict] = {}
+        self._pending_seq = 0
+        self._pending_lock = threading.RLock()
         self.on_status: Callable[[str], None] = lambda s: None
         self.on_reply: Callable[[str, str], None] = lambda head, body: None
         self.on_error: Callable[[str], None] = lambda msg: None
@@ -148,7 +227,9 @@ class Observer:
     @property
     def client(self) -> anthropic.Anthropic:
         if self._client is None:
-            self._client = anthropic.Anthropic(api_key=self.api_key) if self.api_key else anthropic.Anthropic()
+            options = {"timeout": REQUEST_TIMEOUT_S, "max_retries": PROVIDER_RETRIES}
+            self._client = (anthropic.Anthropic(api_key=self.api_key, **options) if self.api_key
+                            else anthropic.Anthropic(**options))
         return self._client
 
     def set_api_key(self, key: str | None, persist: bool = True) -> str:
@@ -180,20 +261,102 @@ class Observer:
     def busy(self) -> bool:
         return self._busy.locked()
 
+    def status(self) -> dict:
+        """What the console can honestly say about the observer right now."""
+        provider = self.provider
+        agreed = consent.granted()
+        return {"provider": provider, "model": self.model_name if provider != "none" else "",
+                "online": provider != "none" and agreed, "consented": agreed,
+                "busy": self.busy, "pending": len(self._pending),
+                "label": ("BUSY" if self.busy else "NO KEY" if provider == "none"
+                          else "NOT CONSENTED" if not agreed else "READY")}
+
     def reset(self):
         self.history = []
         self.or_history = []
+        self._tool_cache.clear()
+        with self._pending_lock:
+            self._pending.clear()
 
     def ask(self, text: str):
-        if self.provider != "none" and not consent.granted():
+        if self.provider == "none":
+            self.on_error("OBSERVER OFFLINE - no API key. Recognition, tracking and attendance keep running. "
+                          "Add a key with :key <key> to use the observer.")
+            return
+        if not consent.granted():
             self.on_error("EXTERNAL AI NOT CONSENTED - type :consent to read the disclosure, then :consent yes")
             return
         if not self._busy.acquire(blocking=False):
             self.on_error("busy")
             return
+        self._tool_cache.clear()
         threading.Thread(target=self._run, args=(text,), daemon=True, name="observer").start()
 
+    # ------------------------------------------------------------- confirmations
+    def _prune_pending(self):
+        with self._pending_lock:
+            now = time.monotonic()
+            for pid in [k for k, v in self._pending.items() if now - v["at"] > PENDING_TTL_S]:
+                self._pending.pop(pid, None)
+
+    def _ask_confirmation(self, name: str, args: dict) -> dict:
+        with self._pending_lock:
+            self._prune_pending()
+            for pid, row in self._pending.items():
+                if row["name"] == name and row["args"] == args:
+                    return {"pending_confirmation": pid, "tool": name, "status": "not performed",
+                            "note": "already waiting for the operator; nothing changed yet"}
+            self._pending_seq += 1
+            pid = self._pending_seq
+            self._pending[pid] = {"name": name, "args": args, "at": time.monotonic()}
+            return {"pending_confirmation": pid, "tool": name, "status": "not performed",
+                    "confirmation_required": True,
+                    "instruction": f"Nothing was changed. The operator must type :confirm {pid} "
+                                   f"to allow this, or :cancel {pid} to drop it."}
+
+    def pending_actions(self) -> list[dict]:
+        with self._pending_lock:
+            self._prune_pending()
+            return [{"id": pid, "tool": row["name"], "arguments": row["args"],
+                     "age_s": round(time.monotonic() - row["at"], 1)}
+                    for pid, row in sorted(self._pending.items())]
+
+    def confirm(self, pid: int) -> dict:
+        """Run one action the operator approved. The model cannot call this path."""
+        self._prune_pending()
+        with self._pending_lock:
+            row = self._pending.pop(int(pid), None)
+        if row is None:
+            return {"ok": False, "error": f"no pending action {pid} (expired after 10 minutes)"}
+        try:
+            result = self._perform(row["name"], row["args"])
+        except Exception as e:
+            return {"ok": False, "error": f"{type(e).__name__}: {e}"}
+        return {"ok": True, "tool": row["name"], "result": result}
+
+    def cancel(self, pid: int) -> dict:
+        with self._pending_lock:
+            row = self._pending.pop(int(pid), None)
+        return {"cancelled": row["name"] if row else None, "found": row is not None}
+
     def execute(self, name: str, a: dict):
+        args = validate_args(name, a if isinstance(a, dict) else {})
+        if name in CONSEQUENTIAL:
+            return self._ask_confirmation(name, args)
+        if name in NEVER_CACHE or TOOL_CACHE_S <= 0:
+            return self._perform(name, args)
+        key = (name, json.dumps(args, sort_keys=True, default=str))
+        hit = self._tool_cache.get(key)
+        now = time.monotonic()
+        if hit is not None and now - hit[0] <= TOOL_CACHE_S:
+            return {"cached": True,
+                    "note": "same arguments asked again seconds ago; the previous result still applies",
+                    "previous_result": hit[1]}
+        result = self._perform(name, args)
+        self._tool_cache[key] = (now, result)
+        return result
+
+    def _perform(self, name: str, a: dict):
         h = self.hub
         if name == "get_overview":
             return h.overview()
@@ -220,7 +383,9 @@ class Observer:
             return {"cancelled": h.cancel_watch(a["watch_id"])}
         if name == "set_tracking":
             done = h.set_tracking(a.get("feed"), bool(a["active"]))
-            return {"feeds": done, "tracking": bool(a["active"])} if done else {"error": "no such feed"}
+            return ({"feeds": done, "tracking": bool(a["active"]), "requested": True,
+                     "note": "applies on the next frame tick; check get_overview for the new state"}
+                    if done else {"error": "no such feed"})
         if name == "focus_subject":
             ok = h.set_focus(a.get("feed"), a.get("subject"))
             return {"focused": ok}
@@ -281,6 +446,7 @@ class Observer:
                 if resp.stop_reason != "tool_use" or not calls:
                     out = "\n".join(b.text for b in resp.content if b.type == "text").strip()
                     head, _, body = out.partition("\n")
+                    self._trim_history()
                     self.on_reply(head.strip() or "NO RESPONSE", body.strip())
                     return
                 results = []
@@ -307,6 +473,9 @@ class Observer:
         except anthropic.APIStatusError as e:
             self._rollback()
             self.on_error(f"API ERROR {e.status_code} — {e.message}")
+        except anthropic.APITimeoutError:
+            self._rollback()
+            self.on_error(f"MODEL TIMED OUT - no answer in {REQUEST_TIMEOUT_S:g}s")
         except anthropic.APIConnectionError:
             self._rollback()
             self.on_error("CONNECTION FAILED — no route to model")
@@ -323,6 +492,35 @@ class Observer:
     def _rollback(self):
         del self.history[self._mark:]
 
+    def _trim_history(self):
+        """Keep the newest questions and their answers; drop the oldest whole turns.
+
+        Trimming only starts at a real user question, so a tool result is never left
+        without the question it answers.
+        """
+        h = self.history
+        starts = [i for i, m in enumerate(h)
+                  if m.get("role") == "user" and isinstance(m.get("content"), str)]
+        if len(starts) > HISTORY_TURNS:
+            del h[:starts[-HISTORY_TURNS]]
+        while len(h) > 2 and len(json.dumps(h, default=str)) > HISTORY_CHARS:
+            cut = next((i for i, m in enumerate(h[1:], 1)
+                        if m.get("role") == "user" and isinstance(m.get("content"), str)), None)
+            if cut is None:
+                break
+            del h[:cut]
+
+    def _or_post(self, body: dict) -> dict:
+        attempts = 1 + PROVIDER_RETRIES
+        for i in range(attempts):
+            try:
+                return orr.post(self.or_key, body, timeout=REQUEST_TIMEOUT_S)
+            except orr.OpenRouterError as e:
+                if (e.status != 0 and e.status < 500) or i + 1 >= attempts:
+                    raise
+                time.sleep(0.5 * (2 ** i))
+        raise orr.OpenRouterError(0, "request failed")
+
     def _run_openrouter(self, text: str):
         msgs = list(self.or_history) + [{"role": "user", "content": text}]
         tools = orr.tools_openai(TOOLS)
@@ -338,7 +536,7 @@ class Observer:
                 if reasoning:
                     body["reasoning"] = reasoning
                 try:
-                    data = orr.post(self.or_key, body)
+                    data = self._or_post(body)
                 except orr.OpenRouterError as e:
                     if e.status == 400 and reasoning and "reason" in e.message.lower():
                         reasoning = None
@@ -353,7 +551,7 @@ class Observer:
                     content = "".join(c.get("text", "") for c in content if isinstance(c, dict))
                 if not calls:
                     msgs.append({"role": "assistant", "content": content})
-                    self.or_history = orr.trim_history(msgs)
+                    self.or_history = orr.trim_history(msgs, HISTORY_TURNS)
                     head, _, body_text = content.strip().partition("\n")
                     self.on_reply(head.strip() or "NO RESPONSE", body_text.strip())
                     return

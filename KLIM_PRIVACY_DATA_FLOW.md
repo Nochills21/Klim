@@ -80,6 +80,21 @@ Minimisation in this branch: `operator_notes` is removed from every tool result 
 it is serialised for the provider (`Observer._minimise`). Photos and biometric data are
 never serialised at all.
 
+What is never sent: raw frames, face images, crops, thumbnails, embeddings, landmark
+meshes, the attendance database file, the AI key, and `operator_notes`.
+
+Bounds: the system prompt is about 3.7k characters and the tool schema about 10.8k
+(`tools/observer_bench.py`). History is cut to the last 8 questions (`KLIM_OBSERVER_TURNS`)
+and about 60k characters (`KLIM_OBSERVER_HISTORY_CHARS`). Identical read tool calls
+within 8 seconds are served locally, so they cause no extra provider data. A request
+times out after 60 seconds (`KLIM_OBSERVER_TIMEOUT`). One retry is allowed for a
+connection failure or a 5xx answer (`KLIM_OBSERVER_RETRIES`), which can send the same
+request twice; a 4xx answer is not retried.
+
+No key, no consent, or an unavailable provider means the observer is offline. It then
+sends nothing and reports that it is offline; recognition and attendance are not
+affected. See `KLIM_OBSERVER_INTELLIGENCE.md` for the full audit.
+
 Provider handling beyond the request is governed by that provider's policy; Klim
 cannot verify it.
 
