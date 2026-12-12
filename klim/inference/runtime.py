@@ -14,6 +14,12 @@ _DML = "DmlExecutionProvider"
 _CPU = "CPUExecutionProvider"
 _GPU_LOCK = threading.Lock()
 _KEEP_ALIVE: list = []
+_LAST_GPU_ERROR = ""
+
+
+def gpu_error() -> str:
+    """Why the last DirectML session fell back to CPU, or ''."""
+    return _LAST_GPU_ERROR
 
 
 class Session:
@@ -33,7 +39,9 @@ class Session:
                 self.sess = ort.InferenceSession(str(self.path), so, providers=[_DML, _CPU])
                 self.provider = self.sess.get_providers()[0]
             except Exception as e:
+                global _LAST_GPU_ERROR
                 errors.append(repr(e))
+                _LAST_GPU_ERROR = f"{self.path.name}: {e}"
                 self.sess = None
         if self.sess is None:
             so = ort.SessionOptions()

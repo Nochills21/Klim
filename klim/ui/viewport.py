@@ -36,11 +36,10 @@ def draw_frame(p: QPainter, frame: np.ndarray, target: QRectF):
         frame = cv2.resize(frame, (tw, th), interpolation=interp)
     if frame.ndim == 2:
         frame = cv2.cvtColor(frame, cv2.COLOR_GRAY2BGR)
-    rgba = cv2.cvtColor(frame, cv2.COLOR_BGR2BGRA)
-    img = QImage(rgba.data, tw, th, rgba.strides[0], QImage.Format_RGB32)
+    # BGR888 is drawn directly; the old path converted every frame to BGRA first.
+    img = QImage(frame.data, tw, th, frame.strides[0], QImage.Format_BGR888)
     img.setDevicePixelRatio(dpr)
     p.drawImage(QPointF(target.left(), target.top()), img)
-    del img, rgba
 
 
 class FeedView(QWidget):

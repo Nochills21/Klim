@@ -4,8 +4,12 @@ import ctypes
 import glob
 import os
 import sys
+import threading
+import time
 
 BLAS_THREADS = 4
+_STARTED = time.monotonic()
+_LAST = [time.process_time(), time.perf_counter()]
 
 _PROCESS_POWER_THROTTLING = 4
 _EXECUTION_SPEED = 0x1
@@ -48,6 +52,47 @@ def limit_blas_threads(n: int = BLAS_THREADS) -> int | None:
     except Exception:
         pass
     return None
+
+
+def rss_mb() -> float:
+    """Resident memory of this process in MiB; 0.0 where unavailable."""
+    if sys.platform != "win32":
+        return 0.0
+    try:
+        class _Counters(ctypes.Structure):
+            _fields_ = [
+                ("cb", ctypes.c_ulong), ("PageFaultCount", ctypes.c_ulong),
+                ("PeakWorkingSetSize", ctypes.c_size_t), ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t), ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t), ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t), ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+        c = _Counters()
+        c.cb = ctypes.sizeof(_Counters)
+        k32 = ctypes.WinDLL("kernel32")
+        psapi = ctypes.WinDLL("psapi")
+        k32.GetCurrentProcess.restype = ctypes.c_void_p
+        psapi.GetProcessMemoryInfo.argtypes = [ctypes.c_void_p, ctypes.POINTER(_Counters), ctypes.c_ulong]
+        psapi.GetProcessMemoryInfo.restype = ctypes.c_int
+        if not psapi.GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(c), c.cb):
+            return 0.0
+        return c.WorkingSetSize / (1024 * 1024)
+    except Exception:
+        return 0.0
+
+
+def system_snapshot() -> dict:
+    """A cheap health line: CPU share since the last call, RAM, threads and uptime.
+
+    Two Win32 calls and a counter read; safe to call from the UI timer.
+    """
+    cpu_s, wall = time.process_time(), time.perf_counter()
+    dc, dw = cpu_s - _LAST[0], wall - _LAST[1]
+    _LAST[0], _LAST[1] = cpu_s, wall
+    pct = 100.0 * dc / dw if dw > 0 else 0.0
+    return {"cpu_pct": round(pct, 1), "rss_mb": round(rss_mb(), 1),
+            "threads": threading.active_count(), "cpus": os.cpu_count() or 1,
+            "uptime_s": round(time.monotonic() - _STARTED)}
 
 
 def tune_process() -> dict:

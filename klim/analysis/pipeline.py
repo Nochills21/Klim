@@ -104,7 +104,6 @@ class FaceAnalyzer:
         verify_below = s.verify_below if s.verify_below is not None else self.profile.verify_below
         t1 = time.perf_counter()
         faces = [self._face(d) for d in dets]
-        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
         if s.landmarks and faces:
             rgb = cv2.cvtColor(frame, cv2.COLOR_BGR2RGB)
             order = sorted(range(len(faces)), key=lambda i: -faces[i].box[3])
@@ -142,6 +141,7 @@ class FaceAnalyzer:
             checked = {id(f) for f in cand}
             faces = [f for f in faces if not (id(f) in checked and f.mesh is None and unconfirmed(f))]
         t2 = time.perf_counter()
+        gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY) if faces else None
         for f in faces:
             self._derive(f, gray, W, H)
         t3 = time.perf_counter()

@@ -189,6 +189,15 @@ class Feed:
             raise
         return analyzer, embedder
 
+    def _note_provider(self):
+        """Say once when inference runs on CPU after DirectML was available but failed."""
+        from ..inference import runtime
+        err = runtime.gpu_error()
+        if err and self.provider != "DmlExecutionProvider":
+            text = f"inference on CPU: {err[:120]}"
+            print(f"[{self.name}] {text}", flush=True)
+            self._emit("degraded", None, text)
+
     def _fail_worker(self, error: BaseException):
         """A permanent start-up failure: say why, stop capture, and never die silently."""
         reason = f"{type(error).__name__}: {error}".strip()
@@ -215,6 +224,7 @@ class Feed:
         self.tracker.cfg.reacquire_similarity = embedder.profile.reacquire
         self.recogniser = embedder.profile.display
         self.provider = analyzer.provider
+        self._note_provider()
         linker = None
         if self.memory is not None:
             from ..memory.linker import MemoryLinker
@@ -266,6 +276,7 @@ class Feed:
                             self._fail_worker(e)
                             return
                         self.provider = analyzer.provider
+                        self._note_provider()
                         self._emit("fault", None, "analysis models reloaded")
         finally:
             try:

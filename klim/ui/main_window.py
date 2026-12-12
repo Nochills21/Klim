@@ -995,6 +995,17 @@ class MainWindow(QMainWindow):
                 self.log("OBSERVER", out.get("error", "confirmation failed"), "alert")
             self.push_state()
             return
+        if text.lower() == ":diag":
+            o = self.hub.overview()
+            s = o["system"]
+            self.log("DIAG", f"up {s['uptime_s']}s · CPU {s['cpu_pct']:.0f}% of one core · RAM {s['rss_mb']:.0f} MB · "
+                              f"threads {s['threads']} · feeds {len(o['feeds'])} · GPU {s.get('gpu_error') or 'ok'}")
+            for row in self.hub.feed_status():
+                self.log("DIAG", f"{row['feed']} {row['status']} {row['capture_fps']:.1f}/{row['analysis_fps']:.1f} fps "
+                                  f"· {row['latency_ms']} ms · drop {row['dropped_frames']} · {row['inference']} "
+                                  f"· faults {row['faults']}" + (f" · {row['error']}" if row['error'] else ""))
+            self.js("G.say('DIAGNOSTICS LOGGED')")
+            return
         if text.lower() == ":pending":
             rows = self.observer.pending_actions()
             if not rows:

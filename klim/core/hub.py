@@ -341,6 +341,8 @@ class Hub:
         return start
 
     def overview(self) -> dict:
+        from ..inference import runtime
+        from .. import perf
         with self._lock:
             feeds = list(self.feeds.values())
         out = []
@@ -353,8 +355,14 @@ class Hub:
                 "faces_detected_now": len(r.faces) if r else 0,
                 "subjects_visible_now": len(vis),
                 "subjects_in_session": f.tracker.total_subjects if f.tracking else 0,
+                "analysis_fps": _round(r.process_fps if r else 0),
+                "latency_ms": _round(r.latency_ms if r else None, 0),
+                "dropped_frames": f.stats.dropped, "inference": f.provider, "faults": f.faults,
+                "worker_error": f.worker_error or None,
             })
-        return {"system_uptime_s": round(time.time() - self.started), "feeds": out,
+        system = perf.system_snapshot()
+        system["gpu_error"] = runtime.gpu_error() or None
+        return {"system_uptime_s": round(time.time() - self.started), "system": system, "feeds": out,
                 "active_watches": sum(1 for w in self.watches.values() if w.active),
                 "focus": None if not self.focus else f"{_fname(self.focus[0])}/{_sname(self.focus[1])}"}
 
@@ -369,6 +377,7 @@ class Hub:
                         "analysis_fps": _round(r.process_fps if r else 0), "latency_ms": _round(r.latency_ms if r else None, 0),
                         "frames": s.frames, "dropped_frames": s.dropped, "reconnects": s.reconnects,
                         "connected_for_s": up, "error": s.error or None, "inference": f.provider,
+                        "faults": f.faults, "worker_error": f.worker_error or None,
                         "small_face_mode": f.settings.small_faces, "landmarks": f.settings.landmarks})
         return out
 
