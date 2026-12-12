@@ -58,6 +58,9 @@ html, body {
 .brand { font-size: 15px; letter-spacing: 1px; margin-bottom: 10px; }
 .brand .invert { background: #fff; color: #000; }
 .brand .ver { font-family: "Bricolage", Consolas, monospace; font-size: 10px; color: #aaa; }
+.demo-badge { display: none; font-family: "Bricolage", Consolas, monospace; font-size: 9px; letter-spacing: 1px; background: #fff; color: #000; padding: 1px 4px; margin-left: 4px; }
+body.demo .demo-badge { display: inline-block; }
+body.demo .pane::after { content: "DEMO"; position: absolute; right: 8px; top: 8px; font-family: "Bricolage", Consolas, monospace; font-size: 9px; letter-spacing: 2px; color: #000; background: #fff; padding: 1px 5px; pointer-events: none; }
 
 .modes { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 12px; }
 .mode { font-size: 11px; padding: 2px 6px; border: 2px solid #fff; cursor: pointer; white-space: nowrap; }

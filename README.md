@@ -3,8 +3,9 @@
 An on-premises attendance system built on a local, GPU-accelerated vision engine, with a purpose-built console
 and an AI observer you talk to in plain language. Faces are detected, tracked and remembered across sessions by
 **KlimFaces**, Klim's recognition engine; an employee is booked in and out when the engine recognises them on an
-entry or exit camera. Everything stays on this machine, encrypted; the optional Cloudflare backup below carries
-attendance records only, never face data.
+entry or exit camera. Data stays on this machine. The local API key store and biometric templates are protected with
+Windows DPAPI; the SQLite files themselves are **not** encrypted. The optional Cloudflare backup carries attendance
+records only, never face data. See `KLIM_SECURITY_AND_PRIVACY.md` for the exact statement.
 
 ## Run
 
@@ -15,6 +16,7 @@ Klim.bat --file clip.mp4 --skip-boot      a video file, no boot sequence
 Klim.bat --stream rtsp://host/stream      a network stream
 Klim.bat --images C:\photos               photos for the image lab
 Klim.bat --windowed                       borderless window instead of fullscreen
+Klim.bat --demo                           demo mode: separate folder, sample roster, never the real book
 ```
 
 Setup (Windows, Python 3.12, a DirectX 12 GPU):
@@ -24,7 +26,8 @@ setup.bat
 ```
 
 It creates the environment, installs the packages, downloads every model from its official source (each checked
-against a fixed SHA-256) and builds the KlimFaces model files. The build step uses a temporary environment that is
+against a fixed SHA-256) and builds the KlimFaces model files. Tested on Windows 11 with Python 3.12; Windows 10 is
+not verified. The build step uses a temporary environment that is
 removed afterwards. About 1.2 GB of downloads; run it again at any time to repair a missing or damaged file.
 
 ## Install as a Windows program

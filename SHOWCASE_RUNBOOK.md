@@ -1,5 +1,9 @@
 # Klim — Showcase Runbook
 
+> **Outdated.** This describes the `showcase/stabilization` branch and 205 tests. For the
+> current demo environment use `KLIM_DEMO_RUNBOOK.md`; for release state use
+> `KLIM_PRODUCTION_READINESS.md`.
+
 Branch: `showcase/stabilization`  
 Commit: `0e61dd6`  
 Python env: `.venv/Scripts/python.exe`  

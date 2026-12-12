@@ -32,6 +32,9 @@ datas = [
     ("LICENSE", "."),
     ("README.md", "."),
 ]
+# Approved synthetic clip for --demo. No employee footage is bundled.
+if (ROOT / "tests" / "data" / "tracking_synth.mp4").is_file():
+    datas.append(("tests/data/tracking_synth.mp4", "demo"))
 datas += collect_data_files("mediapipe", include_py_files=True)
 
 binaries = []

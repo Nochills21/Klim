@@ -80,7 +80,8 @@ class MainWindow(QMainWindow):
     def __init__(self, args):
         super().__init__()
         self.args = args
-        self.setWindowTitle("KLIM")
+        self.demo = bool(getattr(args, "demo", False))
+        self.setWindowTitle("KLIM" + (" · DEMO" if self.demo else ""))
         self.resize(1680, 980)
         self.setWindowFlag(Qt.FramelessWindowHint, True)
         QShortcut(QKeySequence("F11"), self, self.toggle_fullscreen)
@@ -109,6 +110,14 @@ class MainWindow(QMainWindow):
             except Exception as e:
                 print("attendance unavailable:", e, flush=True)
         self.hub.attendance = self.attendance
+        if self.demo and self.hub.memory is not None and self.attendance is not None:
+            try:
+                from ..demo import seed
+                added = seed(self.hub.memory, self.attendance)
+                from ..config import data_dir
+                print(f"[DEMO] sample roster: {added} added · data in {data_dir()}", flush=True)
+            except Exception as e:
+                print(f"[DEMO] roster seed failed: {e}", flush=True)
         self.cloud = None
         if self.hub.memory is not None:
             try:
@@ -356,6 +365,10 @@ class MainWindow(QMainWindow):
         if self.booted:
             return
         self.booted = True
+        if self.demo:
+            self.log("DEMO", "DEMO MODE - sample roster, separate book, approved footage only")
+            self.js("G.say('DEMO MODE - SAMPLE DATA')")
+            self.js("setTimeout(function(){ if (G.attNotice) G.attNotice('DEMO MODE - sample roster and a separate book', false); }, 800)")
         self.set_mode(self.mode)
         self.render_timer.start()
         self.state_timer.start()
@@ -1266,7 +1279,9 @@ class MainWindow(QMainWindow):
     def _system(self) -> dict:
         prov = next((f.provider for f in self.hub.feeds.values() if f.provider), "")
         up = int(time.time() - self.hub.started)
+        from .. import __version__
         return {"cpu": f"{psutil.cpu_percent(None):.0f}", "ram": f"{psutil.virtual_memory().percent:.0f}",
+                "version": __version__, "demo": self.demo,
                 "proc": f"{self._proc.memory_info().rss / 2**20:.0f}",
                 "provider": "DIRECTML" if "Dml" in prov else ("CPU" if prov else "IDLE"),
                 "gpu": self.args.gpu_name,

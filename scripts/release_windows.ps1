@@ -101,7 +101,9 @@ if (-not $SkipInstaller) {
   if (-not $candidates) {
     Stop-With "makensis not found. Install NSIS (https://nsis.sourceforge.io) or keep it in .verify\nsis\nsis-3.10."
   }
-  $makensis = $candidates[0]
+  # A one-item pipeline unrolls to a string; indexing that would return its first
+  # character, so force an array before taking the path.
+  $makensis = @($candidates)[0]
   Push-Location $root
   try { & $makensis $nsi } finally { Pop-Location }
   if ($LASTEXITCODE -ne 0) { Stop-With "makensis failed with $LASTEXITCODE" }

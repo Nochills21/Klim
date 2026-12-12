@@ -12,7 +12,14 @@ SFACE_MODEL = MODELS / "face_recognition_sface_2021dec.onnx"
 
 
 def data_dir() -> Path:
-    """Per-user folder for memory, keys and logs."""
+    """Per-user folder for memory, keys and logs.
+
+    KLIM_DATA_DIR overrides it for a test or demo run. Demo mode sets that variable to
+    a separate folder before anything is opened, so production data is never touched.
+    """
+    override = os.environ.get("KLIM_DATA_DIR", "").strip()
+    if override:
+        return Path(override)
     base = Path(os.environ.get("LOCALAPPDATA", Path.home()))
     return base / "Klim"
 

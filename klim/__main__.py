@@ -4,8 +4,9 @@ import argparse
 import os
 import subprocess
 import sys
+from pathlib import Path
 
-from . import config
+from . import __version__, config
 
 
 def _gpu_name() -> str:
@@ -45,9 +46,6 @@ def _install_crash_log():
 
 
 def main(argv=None):
-    log = _install_crash_log()
-    from .perf import tune_process
-    log.write(f"[perf] {tune_process()}\n")
     ap = argparse.ArgumentParser(prog="klim")
     ap.add_argument("--camera", type=int, action="append", default=[], help="open camera index on start")
     ap.add_argument("--file", action="append", default=[], help="open a video file on start")
@@ -55,8 +53,21 @@ def main(argv=None):
     ap.add_argument("--images", nargs="*", default=[], help="images or folders for the image lab")
     ap.add_argument("--skip-boot", action="store_true", help="skip the boot sequence")
     ap.add_argument("--windowed", action="store_true", help="start in a borderless window instead of fullscreen")
+    ap.add_argument("--demo", action="store_true",
+                    help="demo mode: separate data folder, sample roster, approved clip; never the real book")
     ap.add_argument("--script", help=argparse.SUPPRESS)
     args = ap.parse_args(argv)
+
+    if args.demo:
+        # Every writable path is chosen from data_dir(); point it away from the real book
+        # before the crash log, memory or keys are opened.
+        base = Path(os.environ.get("LOCALAPPDATA", Path.home()))
+        os.environ["KLIM_DATA_DIR"] = str(base / "Klim-Demo")
+        os.environ["KLIM_DEMO"] = "1"
+    log = _install_crash_log()
+    log.write(f"[app] Klim {__version__}{' DEMO MODE' if args.demo else ''}\n")
+    from .perf import tune_process
+    log.write(f"[perf] {tune_process()}\n")
 
     gpu = "" if os.environ.get("KLIM_WEB_GPU") == "1" else "--disable-gpu --disable-gpu-compositing "
     os.environ.setdefault("QTWEBENGINE_CHROMIUM_FLAGS",
@@ -82,6 +93,15 @@ def main(argv=None):
     args.initial_sources = ([SourceSpec(Kind.CAMERA, str(i), f"Camera {i}") for i in args.camera]
                             + [SourceSpec(Kind.FILE, p) for p in args.file]
                             + [SourceSpec(Kind.STREAM, u) for u in args.stream])
+    if args.demo and not args.initial_sources:
+        # Approved synthetic footage, bundled in the installer under demo/.
+        for clip in (config.ROOT / "demo" / "tracking_synth.mp4",
+                     config.ROOT / "tests" / "data" / "tracking_synth.mp4"):
+            if clip.is_file():
+                args.initial_sources = [SourceSpec(Kind.FILE, str(clip), "Demo footage")]
+                break
+    args.demo = bool(args.demo)
+    args.version = __version__
     args.gpu_name = _gpu_name()
     w = MainWindow(args)
     test_geometry = os.environ.get("KLIM_TEST_GEOMETRY")

@@ -15,8 +15,9 @@ OutFile "..\dist\Klim-Setup-${VERSION}.exe"
 InstallDir "$LOCALAPPDATA\Programs\${APP}"
 InstallDirRegKey HKCU "Software\${APP}" "InstallDir"
 RequestExecutionLevel user
-SetCompressor /SOLID lzma
-SetCompressorDictSize 64
+; zlib compresses about ten times faster than lzma here for a slightly larger file.
+; The installer is ~1 GB either way; build time matters more than the last 5%.
+SetCompressor /SOLID zlib
 BrandingText "${APP} ${VERSION}"
 
 VIProductVersion "${VERSION}.0"

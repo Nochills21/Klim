@@ -128,6 +128,8 @@ function fmtT(s) { s = Math.max(0, Math.round(s || 0)); return ("0" + Math.floor
 
 G.state = function (s) {
   state = s;
+  if (s.system && s.system.version) $("#ver").text("v " + s.system.version);
+  document.body.classList.toggle("demo", !!(s.system && s.system.demo));
   ["live", "images", "memory", "attendance"].forEach(function (m) { document.body.classList.toggle("mode-" + m, s.mode === m); });
   $(".mode").each(function () { $(this).toggleClass("on", $(this).attr("data-mode") === s.mode); });
   renderSources(s); renderLayers(s); renderSystem(s); renderMemSum(s);
@@ -183,6 +185,7 @@ function renderSystem(s) {
     "MEM_PROC ...... " + esc(y.proc) + " MB<br>" +
     "INFERENCE ..... " + esc(y.provider) + "<br>" +
     "GPU ........... " + esc(y.gpu) + "<br>" +
+    "VERSION ....... " + esc(y.version) + (y.demo ? " · DEMO" : "") + "<br>" +
     "OBSERVER ...... " + esc(y.observer) + "<br>" +
     "WATCHES ....... " + esc(y.watches) + "<br>" +
     "UPTIME ........ " + esc(y.uptime));
