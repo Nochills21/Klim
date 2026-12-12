@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+
+<html>
+<head>
+  <meta charset="UTF-8">
+  <title>Klim</title>
+  <link rel="stylesheet" href="app.css">
+  <link rel="stylesheet" href="attendance.css">
+  <script src="assets/js/jquery.min.js"></script>
+  <script src="qrc:///qtwebchannel/qwebchannel.js"></script>
+</head>
+<body>
+
+  <div id="app">
+    <aside id="left" class="pane">
+      <div class="pane-inner">
+        <div class="brand"><span class="invert pad">KLIM</span> <span class="ver">v 0.1</span></div>
+        <div class="modes">
+          <span class="mode on" data-mode="live">LIVE</span>
+          <span class="mode" data-mode="images">IMAGES</span>
+          <span class="mode" data-mode="memory">MEMORY</span>
+          <span class="mode" data-mode="attendance">ATTENDANCE</span>
+        </div>
+
+        <div class="section live-only">
+          <div class="sec-title">INPUT_FEEDS <span class="act" data-action="rescan">[RESCAN]</span></div>
+          <div id="sources"></div>
+          <div class="btnrow">
+            <span class="btn" data-action="add_stream">+ STREAM</span>
+            <span class="btn" data-action="add_file">+ VIDEO</span>
+          </div>
+        </div>
+
+        <div class="section images-only">
+          <div class="sec-title">IMAGE_ARCHIVE</div>
+          <div class="btnrow">
+            <span class="btn" data-action="open_images">+ IMAGES</span>
+            <span class="btn" data-action="open_folder">+ FOLDER</span>
+            <span class="btn" data-action="clear_images">CLEAR</span>
+          </div>
+          <div id="imagelist"></div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">FACE_MEMORY</div>
+          <div id="memsum" class="mini"></div>
+        </div>
+
+        <div class="section">
+          <div class="sec-title">DISPLAY_LAYERS</div>
+          <div id="layers"></div>
+        </div>
+
+        <div class="section grow">
+          <div class="sec-title">SYS.ONLINE</div>
+          <div id="system" class="mini"></div>
+        </div>
+      </div>
+    </aside>
+
+    <main id="center">
+      <div id="voice">
+        <div id="message-container"><p>&nbsp;</p><hr></div>
+        <div id="message-marker"><span id="triangle"></span></div>
+        <div id="voice-status"></div>
+      </div>
+      <div id="hole"><div id="memview"></div></div>
+      <div id="cmd">
+        <span id="cmd-label" class="invert pad">WHAT ARE YOUR COMMANDS ?</span>
+        <input id="cmd-input" type="text" spellcheck="false" autocomplete="off">
+      </div>
+    </main>
+
+    <aside id="right" class="pane">
+      <div class="pane-inner" id="right-inner">
+        <div id="feedblock"></div>
+        <div id="subjects"></div>
+        <div id="inspector"></div>
+        <div id="lab"></div>
+        <div id="persondetail"></div>
+        <div class="section grow" id="logsec">
+          <div class="sec-title">RESOLVING.TRACK</div>
+          <div id="log" class="mini"></div>
+        </div>
+      </div>
+    </aside>
+  </div>
+
+  <div id="att">
+
+    <header class="att-bar">
+      <div class="att-brand">
+        <span class="att-mark">K</span>
+        <div><b>Klim</b><span>Attendance</span></div>
+      </div>
+      <div class="att-actions">
+        <span class="att-clock" id="att-clock">--:--</span>
+        <button class="att-btn ghost" data-att="report">Timesheet</button>
+        <button class="att-btn ghost" data-att="settings">Shift</button>
+        <button class="att-btn ghost att-phone" id="att-phone" data-att="phone" title="Track on a phone"><i></i>Phone</button>
+        <button class="att-btn ghost att-cloud" id="att-cloud" data-att="backup" title="Back up to Cloudflare"><i></i>Backup</button>
+        <button class="att-btn signal" data-att="enrol">Add employee</button>
+        <button class="att-btn ghost" data-att="mode" data-mode="live">Console</button>
+      </div>
+    </header>
+
+    <main class="att-grid">
+      <div class="att-col">
+        <section class="glass stage">
+          <div class="stage-top">
+            <span class="stage-dot" id="att-dot"></span>
+            <b id="att-feedname">No camera</b>
+            <span class="stage-meta" id="att-feedmeta"></span>
+            <select id="att-feedsel" class="att-select" title="Camera"></select>
+            <div class="att-roles" id="att-roles"></div>
+          </div>
+          <div class="stage-screen">
+            <div id="atthole">
+              <div class="stage-empty">
+                <b>Nothing in frame</b>
+                <span>Attach a camera or a video and the register starts itself.</span>
+              </div>
+            </div>
+          </div>
+          <div class="stage-foot">
+            <span id="att-footnote">Entry and exit cameras move the book. Sighting cameras only watch.</span>
+            <span id="att-date"></span>
+          </div>
+        </section>
+
+        <section class="glass today">
+          <div class="card-head">
+            <h2>Today</h2>
+            <span class="card-note" id="att-day"></span>
+          </div>
+          <div class="today-body" id="att-today-body"></div>
+        </section>
+      </div>
+
+      <aside class="att-col att-side">
+        <section class="glass hero">
+          <div class="hero-top">
+            <span class="hero-label">On site now</span>
+            <span class="hero-sub" id="att-hero-sub">of 0 employees</span>
+          </div>
+          <div class="hero-num"><span class="count" id="att-count">0</span><em>on site</em></div>
+          <div class="hero-tokens" id="att-tokens"></div>
+          <div class="hero-shift" id="att-shift"></div>
+          <div class="hero-bar"><i id="att-bar"></i></div>
+          <div class="hero-foot" id="att-last">No check-ins today</div>
+        </section>
+
+        <section class="glass roster">
+          <div class="card-head">
+            <h2>Roster</h2>
+            <span class="card-note" id="att-list-note"></span>
+          </div>
+          <div class="att-seg roster-seg">
+            <button class="on" data-att="tab" data-tab="onsite">On site</button>
+            <button data-att="tab" data-tab="everyone">Everyone</button>
+            <button data-att="tab" data-tab="log">Log</button>
+          </div>
+          <div class="att-list" id="att-list"></div>
+        </section>
+      </aside>
+    </main>
+
+    <section class="report" id="att-report">
+      <header class="report-head">
+        <h2>Timesheet</h2>
+        <div class="month-nav">
+          <button data-att="month" data-step="-1" aria-label="Previous month">&lsaquo;</button>
+          <b id="att-month">&mdash;</b>
+          <button data-att="month" data-step="1" aria-label="Next month">&rsaquo;</button>
+        </div>
+        <div class="report-actions">
+          <button class="att-btn ghost" data-att="today">This month</button>
+          <button class="att-btn ghost" data-att="export">Export CSV</button>
+          <button class="att-btn signal" data-att="report-close">Close</button>
+        </div>
+      </header>
+      <div class="report-summary" id="att-report-summary"></div>
+      <div class="report-body">
+        <div class="report-table-wrap"><table class="att-table report-table" id="att-report-table"></table></div>
+        <aside class="report-detail" id="att-report-detail" hidden></aside>
+      </div>
+    </section>
+
+    <div id="att-toast" class="att-toast hidden"></div>
+    <div id="att-scrim" class="att-scrim hidden"><div class="att-dialog" id="att-dialog"></div></div>
+  </div>
+
+  <div id="alertbox" class="hidden">
+    <div class="ab-title"></div>
+    <div class="ab-text"></div>
+    <div class="ab-footer"></div>
+  </div>
+
+  <div id="boot">
+    <div id="boot-center">
+      <div id="boot-log"></div>
+      <div id="loading-pane-container">
+        <div id="loading-pane">
+          <span class="invert">LOADING <span class="blink">_</span> </span><br>
+          <span id="loading-name">resources.models</span>
+          <div id="loading-bar-container"><div id="loading-bar"></div></div>
+        </div>
+      </div>
+      <div id="loading-connected"><span class="invert">CONNECTION ESTABLISHED</span></div>
+    </div>
+    <div id="boot-left"></div>
+    <div id="boot-right"></div>
+  </div>
+
+  <script src="app.js"></script>
+  <script src="attendance.js"></script>
+</body>
+</html>

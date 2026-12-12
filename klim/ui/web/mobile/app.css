@@ -1,0 +1,440 @@
+/* Klim tracking, on the phone.
+
+   Built from the punch clock, not from a dashboard kit: manila card stock on a
+   pine board, states stamped in ink, figures in one grotesque. Everything is
+   flat; separation comes from card tone and a hairline, never a shadow.
+
+   Radii nest by exactly 6px: card 20 -> tile 14 -> chip 8. A tile that sits in a
+   card is therefore concentric with it, and every corner of every box is equal. */
+
+@font-face {
+  font-family: "Bricolage";
+  src: url("/fonts/bricolage-grotesque-var.woff2") format("woff2-variations"),
+       url("/fonts/bricolage-grotesque-var.woff2") format("woff2");
+  font-weight: 400 800;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  --board: #1b3129;        /* pine board the cards lie on */
+  --board-2: #152721;
+  --paper: #e6dcc2;        /* manila card */
+  --paper-up: #f2eada;     /* a tile that sits proud on the card */
+  --paper-down: #d8ccae;   /* a recessed tile */
+  --paper-alt: #dfd3b6;    /* a row that is neither raised nor recessed */
+  --ink: #23231c;
+  --ink-2: #5e5947;
+  --ink-3: #645d4a;
+  --line: #c6b998;
+  --line-soft: #d3c7a8;
+  --pine: #2a6150;         /* in, present, primary */
+  --pine-wash: rgba(42, 97, 80, .12);
+  --stamp: #a3422f;        /* late, absent, refused */
+  --stamp-wash: rgba(163, 66, 47, .12);
+  --on-board: #e6dcc2;
+  --on-board-dim: #9eb5a8;
+  --r-lg: 20px;
+  --r-md: 14px;
+  --r-sm: 8px;
+}
+
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+[hidden] { display: none !important; }
+
+html, body {
+  margin: 0;
+  min-height: 100%;
+  background: var(--board);
+  color: var(--on-board);
+  font-family: "Bricolage", -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-size: 16px;
+  line-height: 1.45;
+  font-synthesis: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  padding: calc(env(safe-area-inset-top) + 18px) 16px calc(env(safe-area-inset-bottom) + 94px);
+  max-width: 680px;
+  margin: 0 auto;
+  overflow-x: hidden;
+}
+
+.muted { color: var(--on-board-dim); }
+
+/* ---------------------------------------------------------------- header */
+.bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+.brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
+
+.mark {
+  width: 40px; height: 40px; flex: 0 0 40px;
+  display: grid; place-items: center;
+  border-radius: var(--r-md);
+  background: var(--paper);
+  color: var(--ink);
+  font-size: 20px; font-weight: 700; line-height: 1;
+}
+
+.brand div b { display: block; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.brand div span { display: block; font-size: 11.5px; font-weight: 500; color: var(--on-board-dim); }
+
+.live {
+  display: flex; align-items: center; gap: 7px; flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid #2e4a41;
+  border-radius: var(--r-sm);
+  color: var(--on-board-dim);
+  font-size: 12px; font-weight: 500;
+}
+.live i { width: 6px; height: 6px; border-radius: 50%; background: #8fbf9f; }
+.live.stale i { background: #d08a6f; }
+
+/* ----------------------------------------------------------------- cards */
+.glass {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: var(--r-lg);
+  color: var(--ink);
+}
+
+/* ------------------------------------------------------------------ hero */
+.hero { padding: 18px 20px 16px; margin-bottom: 18px; }
+
+.hero-top {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin-bottom: 12px;
+}
+.hero-top span:first-child { font-size: 12.5px; font-weight: 600; color: var(--ink-2); }
+
+.hero-num { display: flex; align-items: baseline; gap: 8px; }
+.hero-num b {
+  font-size: 30px; font-weight: 700; line-height: 1;
+  letter-spacing: -.03em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.hero-num span { font-size: 13px; font-weight: 500; color: var(--ink-2); }
+
+/* The people themselves, as stamps on the card. */
+.tokens { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 4px; }
+.tok {
+  width: 40px; height: 40px; flex: 0 0 40px;
+  display: grid; place-items: center;
+  border-radius: var(--r-md);
+  background: var(--paper-down);
+  border: 1px solid var(--line);
+  color: var(--ink);
+  font-size: 13px; font-weight: 600; letter-spacing: .01em;
+}
+.tok.more { color: var(--ink-2); font-weight: 600; }
+
+#shift { margin: 8px 0 0; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+
+/* ----------------------------------------------------------------- stats */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  padding: 6px;
+  margin-bottom: 16px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  border: 1px solid var(--line);
+}
+
+.stats div {
+  padding: 9px 10px 10px;
+  border-radius: var(--r-md);
+  background: var(--paper-down);
+}
+
+.stats b {
+  display: block;
+  font-size: 19px; font-weight: 700; line-height: 1.05;
+  letter-spacing: -.02em;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.stats span { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: var(--ink-2); }
+
+#mtotals { margin: 0 0 14px; }
+
+/* --------------------------------------------------------------- headings */
+.head {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 12px;
+  margin: 0 2px 8px;
+  font-size: 14.5px; font-weight: 600; letter-spacing: -.01em;
+  color: var(--on-board);
+}
+.head span { font-size: 12px; font-weight: 500; color: var(--on-board-dim); }
+
+/* ------------------------------------------------------------- people list */
+/* One ledger, not a stack of cards: rows share the card, and the people who are
+   in are the only ones carrying a raised tile. */
+.list {
+  display: grid; gap: 6px;
+  padding: 6px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.person {
+  display: flex; align-items: center; gap: 13px;
+  padding: 11px 12px;
+  border-radius: var(--r-md);
+  border: 1px solid transparent;
+  background: var(--paper-alt);
+}
+
+.person.on { background: var(--paper-up); border-color: var(--line); }
+.person::before { content: none; }
+
+.avatar {
+  width: 40px; height: 40px; flex: 0 0 40px;
+  display: grid; place-items: center;
+  border-radius: var(--r-md);
+  background: var(--paper-down);
+  color: var(--ink-2);
+  font-size: 13.5px; font-weight: 600; letter-spacing: .01em;
+}
+.person.on .avatar { background: var(--pine); color: var(--paper-up); }
+
+.person .id { min-width: 0; flex: 1 1 auto; }
+.person .id b {
+  display: block;
+  font-size: 15px; font-weight: 600; letter-spacing: -.01em;
+  color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.person .id > .chip { margin-top: 5px; }
+.person .id .meta {
+  display: flex; align-items: center; gap: 6px;
+  margin-top: 3px; min-width: 0;
+}
+.person .id .code {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  border: 1px solid var(--line);
+  font-size: 10.5px; font-weight: 600; color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.person .id .dept {
+  font-size: 11.5px; font-weight: 500; color: var(--ink-3);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+
+.person .right { flex: 0 0 auto; text-align: right; }
+.person .right b {
+  display: block;
+  font-size: 13.5px; font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums; white-space: nowrap;
+}
+.person .right span { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; }
+.person.on .right b { color: var(--pine); }
+
+/* ------------------------------------------------------------------ chips */
+.chip {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: var(--r-sm);
+  border: 1px solid transparent;
+  font-size: 11px; font-weight: 600;
+}
+.chip.present, .chip.extra {
+  color: var(--pine);
+  background: var(--pine-wash);
+  border-color: rgba(42, 97, 80, .28);
+}
+.chip.late { color: var(--stamp); background: var(--stamp-wash); border-color: rgba(163, 66, 47, .3); }
+.chip.absent { color: var(--stamp); background: var(--stamp-wash); border-color: rgba(163, 66, 47, .34); }
+.chip.leave { color: var(--ink-2); background: var(--paper-down); border-color: var(--line); }
+.chip.off, .chip.not-in, .chip.unknown { color: var(--ink-2); background: var(--paper-down); border-color: var(--line-soft); }
+
+/* -------------------------------------------------------------------- log */
+.log {
+  list-style: none; margin: 0; padding: 6px;
+  display: grid; gap: 2px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  color: var(--ink);
+}
+
+.log li {
+  display: flex; align-items: center; gap: 12px;
+  padding: 10px 8px;
+  border-radius: var(--r-sm);
+}
+.log li + li { border-top: 1px solid var(--line-soft); }
+
+.log time {
+  flex: 0 0 44px;
+  font-size: 13px; font-weight: 600;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.log .dir {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border-radius: var(--r-sm);
+  font-size: 10.5px; font-weight: 600;
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+  background: var(--paper-down);
+}
+.log .dir.in { color: var(--pine); background: var(--pine-wash); border-color: rgba(42, 97, 80, .28); }
+.log .who { flex: 1 1 auto; min-width: 0; }
+.log .who b { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log .who span { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.log .auto {
+  flex: 0 0 auto; padding: 1px 6px;
+  border: 1px solid var(--line); border-radius: var(--r-sm);
+  background: var(--paper-down);
+  font-size: 10.5px; font-weight: 600; color: var(--ink-2);
+}
+
+/* ------------------------------------------------------------------ month */
+.monthbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: 8px;
+  margin-bottom: 14px;
+}
+.monthbar b { font-size: 16px; font-weight: 600; letter-spacing: -.01em; }
+
+.step {
+  width: 44px; height: 40px;
+  border-radius: var(--r-md);
+  border: 1px solid var(--line);
+  background: var(--paper-down);
+  color: var(--ink);
+  font: inherit; font-size: 18px; line-height: 1;
+  cursor: pointer;
+}
+.step:active { background: var(--ink); border-color: var(--ink); color: var(--paper); }
+
+.tablewrap { padding: 6px 8px 8px; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+
+th, td { padding: 10px 8px; text-align: right; white-space: nowrap; }
+th { font-size: 10.5px; font-weight: 600; color: var(--ink-2); }
+th.who, td.who { text-align: left; }
+
+tbody tr + tr td { border-top: 1px solid var(--line-soft); }
+
+td.who b { display: block; font-weight: 600; color: var(--ink); }
+td.who span { display: block; margin-top: 1px; font-size: 11.5px; font-weight: 500; color: var(--ink-2); }
+td.who span.dept { color: var(--ink-3); }
+td.num { font-variant-numeric: tabular-nums; }
+
+/* -------------------------------------------------------------------- nav */
+.tabs {
+  position: fixed;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom) + 12px);
+  transform: translateX(-50%);
+  width: calc(100% - 32px);
+  max-width: 520px;
+  display: flex;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--r-lg);
+  background: var(--paper);
+  border: 1px solid var(--line);
+  z-index: 5;
+}
+
+.tabs button {
+  flex: 1;
+  border: 0;
+  border-radius: var(--r-md);
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit; font-size: 14px; font-weight: 600;
+  padding: 10px 0;
+  cursor: pointer;
+}
+.tabs button.on { background: var(--ink); color: var(--paper); }
+
+/* ----------------------------------------------------------------- extras */
+.banner {
+  position: fixed;
+  left: 16px; right: 16px;
+  bottom: calc(env(safe-area-inset-bottom) + 86px);
+  padding: 11px 13px;
+  border-radius: var(--r-md);
+  background: var(--paper);
+  border: 1px solid rgba(163, 66, 47, .45);
+  color: var(--stamp);
+  font-size: 13px; font-weight: 500; line-height: 1.4;
+  z-index: 6;
+}
+
+.empty { margin: 0; padding: 18px 6px; font-size: 14px; color: var(--on-board-dim); }
+.empty b { display: block; margin-bottom: 3px; color: var(--on-board); font-weight: 600; }
+.list .empty, .log .empty { color: var(--ink-2); }
+.list .empty b, .log .empty b { color: var(--ink); }
+
+.sheet {
+  position: fixed; inset: 0; z-index: 20;
+  display: grid; place-items: center;
+  padding: 20px;
+  background: rgba(15, 26, 22, .78);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+}
+
+.sheet .card { width: 100%; max-width: 380px; padding: 20px; }
+.sheet h2 { margin: 0 0 6px; font-size: 21px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); }
+.sheet p { margin: 0 0 14px; font-size: 13px; font-weight: 500; line-height: 1.45; color: var(--ink-2); }
+
+.sheet input {
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  background: var(--paper-down);
+  color: var(--ink);
+  font: inherit;
+  font-size: 22px; font-weight: 600;
+  letter-spacing: .3em; text-align: center;
+  font-variant-numeric: tabular-nums;
+}
+.sheet input::placeholder { font-size: 15px; font-weight: 500; letter-spacing: .02em; color: var(--ink-3); }
+.sheet input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px rgba(42, 97, 80, .18); }
+
+.sheet .go {
+  width: 100%;
+  margin-top: 12px;
+  padding: 13px;
+  border: 1px solid var(--ink);
+  border-radius: var(--r-md);
+  background: var(--ink);
+  color: var(--paper);
+  font: inherit; font-size: 15px; font-weight: 600;
+  cursor: pointer;
+}
+
+.err { min-height: 18px; margin: 8px 0 0; font-size: 12.5px; font-weight: 500; color: var(--stamp); }
+
+button:focus-visible, input:focus-visible { outline: 2px solid var(--pine); outline-offset: 2px; }
+.sheet button:focus-visible, .sheet input:focus-visible { outline-color: var(--pine); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
+}

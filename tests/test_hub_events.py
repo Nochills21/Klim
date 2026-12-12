@@ -8,10 +8,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.core.feed import Feed
-from gotham.core.hub import Hub
-from gotham.memory.store import MemoryStore
-from gotham.sources.capture import Kind, SourceSpec, Status
+from klim.core.feed import Feed
+from klim.core.hub import Hub
+from klim.memory.store import MemoryStore
+from klim.sources.capture import Kind, SourceSpec, Status
 
 VIDEO = Path(__file__).parent / "data" / "tracking_synth.mp4"
 

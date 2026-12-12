@@ -13,13 +13,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.analysis import geometry as geo
-from gotham.analysis.pipeline import AnalysisSettings, FaceAnalyzer
-from gotham.core.feed import FeedEvent
-from gotham.core.hub import Hub
-from gotham.inference.models import SCRFD, recogniser_profile
-from gotham.memory.linker import MemoryLinker
-from gotham.memory.store import MemoryStore
+from klim.analysis import geometry as geo
+from klim.analysis.pipeline import AnalysisSettings, FaceAnalyzer
+from klim.core.feed import FeedEvent
+from klim.core.hub import Hub
+from klim.inference.models import SCRFD, recogniser_profile
+from klim.memory.linker import MemoryLinker
+from klim.memory.store import MemoryStore
 
 DATA = Path(__file__).parent / "data"
 RNG = np.random.default_rng(7)
@@ -191,7 +191,7 @@ class TestProfilePage(unittest.TestCase):
         self.assertEqual([(x["id"], x["visits"], round(x["seconds"])) for x in got], [(b, 1, 60)])
 
     def test_gallery_photos_sent_once(self):
-        from gotham.ui.memory_panel import MemoryPanel
+        from klim.ui.memory_panel import MemoryPanel
         pid = self.person()
         panel = MemoryPanel(self.store)
         first = panel.payload({})
@@ -387,7 +387,7 @@ class TestProfilePage(unittest.TestCase):
         self.assertIn("possible_sightings", d)
 
     def test_page_payload(self):
-        from gotham.ui.memory_panel import MemoryPanel
+        from klim.ui.memory_panel import MemoryPanel
         pid = self.person()
         other = self.person(unit(RNG.normal(size=DIM)))
         self.store.update_mesh(pid, geo.canonical_mesh(self.face.mesh), 0.8)
@@ -422,14 +422,14 @@ class TestProfilePage(unittest.TestCase):
 
 class TestPerformanceV4(unittest.TestCase):
     def test_tune_process(self):
-        from gotham.perf import tune_process
+        from klim.perf import tune_process
         r = tune_process()
         if sys.platform == "win32":
             self.assertTrue(r["power_throttling_off"])
             self.assertEqual(r["blas_threads"], 4)
 
     def test_wireframe_render(self):
-        from gotham.ui.memory_panel import render_signature, render_wireframe
+        from klim.ui.memory_panel import render_signature, render_wireframe
         an = FaceAnalyzer()
         f = an.analyze(cv2.imread(str(DATA / "lena.jpg")), AnalysisSettings()).faces[0]
         an.close()

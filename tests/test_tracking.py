@@ -7,10 +7,10 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.analysis.pipeline import AnalysisSettings, FaceAnalyzer
-from gotham.inference.models import make_embedder
-from gotham.tracking.assignment import linear_sum_assignment
-from gotham.tracking.tracker import FaceTracker, State
+from klim.analysis.pipeline import AnalysisSettings, FaceAnalyzer
+from klim.inference.models import make_embedder
+from klim.tracking.assignment import linear_sum_assignment
+from klim.tracking.tracker import FaceTracker, State
 from tests.synth import tracking_sequence
 
 

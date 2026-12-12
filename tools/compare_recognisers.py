@@ -43,10 +43,10 @@ def degrade(img: np.ndarray, kind: str, rng: np.random.Generator) -> np.ndarray:
     raise ValueError(kind)
 
 
-from gotham.inference.embedder import align112
-from gotham.inference.models import make_detector
-from gotham.inference.runtime import Session
-from gotham.perf import tune_process
+from klim.inference.embedder import align112
+from klim.inference.models import make_detector
+from klim.inference.runtime import Session
+from klim.perf import tune_process
 
 MODELS = {
     "ArcFace R50": ROOT / "models" / "w600k_r50_batch.onnx",

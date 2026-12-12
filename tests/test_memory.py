@@ -9,11 +9,11 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.analysis.pipeline import AnalysisSettings, FaceAnalyzer
-from gotham.core.feed import Feed
-from gotham.inference.models import make_embedder
-from gotham.memory.store import MemoryStore
-from gotham.sources.capture import Kind, SourceSpec, Status
+from klim.analysis.pipeline import AnalysisSettings, FaceAnalyzer
+from klim.core.feed import Feed
+from klim.inference.models import make_embedder
+from klim.memory.store import MemoryStore
+from klim.sources.capture import Kind, SourceSpec, Status
 
 DATA = Path(__file__).parent / "data"
 

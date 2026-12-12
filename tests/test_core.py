@@ -6,11 +6,11 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.assistant.observer import TOOLS, Observer
-from gotham.core.feed import Feed
-from gotham.core.hub import Hub
-from gotham.sources.capture import Kind, SourceSpec, Status
-from gotham.ui.overlay import LAYER_HELP, Layers
+from klim.assistant.observer import TOOLS, Observer
+from klim.core.feed import Feed
+from klim.core.hub import Hub
+from klim.sources.capture import Kind, SourceSpec, Status
+from klim.ui.overlay import LAYER_HELP, Layers
 
 VIDEO = Path(__file__).parent / "data" / "tracking_synth.mp4"
 
@@ -18,7 +18,7 @@ VIDEO = Path(__file__).parent / "data" / "tracking_synth.mp4"
 class TestCorePipeline(unittest.TestCase):
     def test_file_feed_end_to_end(self):
         import tempfile
-        from gotham.memory.store import MemoryStore
+        from klim.memory.store import MemoryStore
         tmp = tempfile.TemporaryDirectory()
         self.addCleanup(tmp.cleanup)
         hub = Hub()

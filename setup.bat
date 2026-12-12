@@ -24,5 +24,5 @@ echo Installing packages...
 ".venv\Scripts\python.exe" tools\setup_models.py %* || exit /b 1
 
 echo.
-echo Gotham is ready. Start it with Gotham.bat
+echo Klim is ready. Start it with Klim.bat
 endlocal

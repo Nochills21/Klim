@@ -6,9 +6,9 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.analysis import pipeline
-from gotham.core.feed import Feed
-from gotham.sources.capture import Kind, SourceSpec
+from klim.analysis import pipeline
+from klim.core.feed import Feed
+from klim.sources.capture import Kind, SourceSpec
 
 VIDEO = Path(__file__).parent / "data" / "tracking_synth.mp4"
 

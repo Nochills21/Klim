@@ -49,7 +49,7 @@ def download(url: str, dest: Path, digest: str):
         print(f"  ok      {dest.name}")
         return
     tmp = dest.with_suffix(dest.suffix + ".part")
-    req = urllib.request.Request(url, headers={"User-Agent": "gotham-setup"})
+    req = urllib.request.Request(url, headers={"User-Agent": "klim-setup"})
     with urllib.request.urlopen(req) as r, open(tmp, "wb") as f:
         total = int(r.headers.get("Content-Length") or 0)
         done, shown = 0, -1
@@ -79,7 +79,7 @@ def build_env(where: Path) -> Path:
 
 
 def main():
-    ap = argparse.ArgumentParser(description="Download and build every model Gotham needs.")
+    ap = argparse.ArgumentParser(description="Download and build every model Klim needs.")
     ap.add_argument("--models", type=Path, default=ROOT / "models")
     ap.add_argument("--keep-build-env", action="store_true")
     args = ap.parse_args()
@@ -109,9 +109,9 @@ def main():
 
     need_arc = not all((models / f).exists() for f in BUILT_ARCFACE)
     need_ada = not all((models / f).exists() for f in BUILT_ADAFACE)
-    print("[2/3] building GothamFaces model files")
+    print("[2/3] building KlimFaces model files")
     if need_arc or need_ada:
-        build_dir = Path(tempfile.gettempdir()) / "gotham_build"
+        build_dir = Path(tempfile.gettempdir()) / "klim_build"
         quiet = {**os.environ, "PYTHONWARNINGS": "ignore"}
         py = build_env(build_dir)
         if need_arc:

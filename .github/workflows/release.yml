@@ -1,0 +1,66 @@
+name: Release installer
+
+# Builds dist\Klim, wraps it in the NSIS installer, hashes it, uploads it to the
+# release and puts the SHA-256 in the notes. Same steps as running
+# scripts\release_windows.ps1 on a machine with the tooling.
+#
+# Cross-repository publishing needs a token that can write the release repo:
+# set a RELEASE_TOKEN secret (or RELEASE_REPO variable) in this repository.
+# With neither, it publishes to this repository using GITHUB_TOKEN.
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the leading v (default: the one in installer/klim.nsi)"
+        required: false
+
+permissions:
+  contents: write
+
+jobs:
+  windows-installer:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Build dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-build.txt
+
+      - name: Package the app
+        run: python -m PyInstaller --noconfirm --clean Klim.spec
+
+      - name: Install NSIS
+        run: choco install nsis --yes --no-progress
+
+      - name: Installer, checksum, release
+        shell: pwsh
+        run: |
+          $version = "${{ inputs.version }}"
+          if (-not $version -and "${{ github.ref_type }}" -eq "tag") {
+            $version = "${{ github.ref_name }}".TrimStart("v")
+          }
+          $repo = "${{ vars.RELEASE_REPO }}"
+          if (-not $repo) { $repo = "${{ github.repository }}" }
+          ./scripts/release_windows.ps1 -SkipBuild -Version $version -Repo $repo -Publish
+
+      - name: Keep the installer with the run
+        uses: actions/upload-artifact@v4
+        with:
+          name: Klim-Setup
+          path: |
+            dist/Klim-Setup-*.exe
+            dist/release-notes.md
+          if-no-files-found: error
+          retention-days: 14

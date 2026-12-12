@@ -6,9 +6,9 @@ from types import SimpleNamespace as NS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.assistant.observer import Observer
-from gotham.core.hub import Hub
-from gotham.ui.overlay import LAYER_HELP, Layers
+from klim.assistant.observer import Observer
+from klim.core.hub import Hub
+from klim.ui.overlay import LAYER_HELP, Layers
 
 
 class FakeMessages:

@@ -9,11 +9,11 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.assistant import keys
-from gotham.assistant import openrouter as orr
-from gotham.assistant.observer import SYSTEM, Observer
-from gotham.core.hub import Hub
-from gotham.ui.overlay import LAYER_HELP, Layers
+from klim.assistant import keys
+from klim.assistant import openrouter as orr
+from klim.assistant.observer import SYSTEM, Observer
+from klim.core.hub import Hub
+from klim.ui.overlay import LAYER_HELP, Layers
 
 
 def call(i, name, args):
@@ -103,7 +103,7 @@ class TestOpenRouter(unittest.TestCase):
     def test_key_storage_encrypted_and_masked(self):
         with tempfile.TemporaryDirectory() as d, mock.patch.dict(os.environ, {"LOCALAPPDATA": d}):
             keys.save("openrouter", "sk-or-v1-secretvalue")
-            raw = (Path(d) / "Gotham" / "keys.bin").read_bytes()
+            raw = (Path(d) / "Klim" / "keys.bin").read_bytes()
             self.assertNotIn(b"secretvalue", raw)
             self.assertEqual(keys.load()["openrouter"], "sk-or-v1-secretvalue")
             self.assertEqual(keys.mask(":key sk-or-v1-secretvalue"), ":key ••••••••")

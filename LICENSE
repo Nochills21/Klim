@@ -1,0 +1,13 @@
+Klim — Windows attendance system
+Copyright © 2026 Clutch Marks, LLC. All rights reserved.
+
+This software and its source code are made available for evaluation and for
+personal, non-commercial use. Redistribution, sublicensing, sale, or offering it
+as a service requires written permission from Clutch Marks, LLC.
+
+The recognition networks and other third-party components listed in
+LICENSES/NOTICE.md carry their own terms, and those terms govern their use
+regardless of this file. In particular the InsightFace and AdaFace weights are
+licensed for non-commercial research use only.
+
+"Klim", "KlimFaces" and the Klim mark are marks of Clutch Marks, LLC.

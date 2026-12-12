@@ -5,3 +5,4 @@ onnxruntime-directml==1.24.4
 numpy==2.5.4
 psutil==7.2.2
 anthropic==2.8.0
+segno>=1.6,<2

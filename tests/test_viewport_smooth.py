@@ -15,13 +15,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from PySide6.QtGui import QImage
 from PySide6.QtWidgets import QApplication
 
-from gotham.analysis.pipeline import AnalysisSettings, FaceAnalyzer
-from gotham.core.feed import FeedResult, TrackView
-from gotham.core.hub import Hub
-from gotham.sources.capture import Status
-from gotham.ui import assets
-from gotham.ui.overlay import Layers
-from gotham.ui.viewport import FeedView
+from klim.analysis.pipeline import AnalysisSettings, FaceAnalyzer
+from klim.core.feed import FeedResult, TrackView
+from klim.core.hub import Hub
+from klim.sources.capture import Status
+from klim.ui import assets
+from klim.ui.overlay import Layers
+from klim.ui.viewport import FeedView
 
 DATA = Path(__file__).parent / "data"
 

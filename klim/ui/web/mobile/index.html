@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1b3129">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Klim attendance tracking on your phone.">
+<title>Klim Tracking</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/icons/icon-192.png" sizes="192x192">
+<link rel="apple-touch-icon" href="/icons/icon-192.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="/app.css">
+</head>
+<body>
+
+<header class="bar">
+  <div class="brand">
+    <span class="mark" aria-hidden="true">K</span>
+    <div><b>Klim</b><span id="where">Tracking</span></div>
+  </div>
+  <div class="live" id="live"><i></i><span>live</span></div>
+</header>
+
+<main>
+  <section class="tab" id="tab-now">
+    <section class="glass hero">
+      <div class="hero-num"><b id="onsite">–</b><span>on site</span></div>
+      <div class="tokens" id="tokens"></div>
+      <p class="muted" id="shift">Connecting…</p>
+    </section>
+    <div class="stats" id="stats"></div>
+    <h2 class="head">People <span class="muted" id="enrolled"></span></h2>
+    <div class="list" id="people"></div>
+  </section>
+
+  <section class="tab" id="tab-today" hidden>
+    <h2 class="head">Today <span class="muted" id="todaycount"></span></h2>
+    <ol class="log" id="log"></ol>
+  </section>
+
+  <section class="tab" id="tab-month" hidden>
+    <div class="monthbar glass">
+      <button class="step" id="prev" aria-label="Previous month">‹</button>
+      <b id="monthlabel">…</b>
+      <button class="step" id="next" aria-label="Next month">›</button>
+    </div>
+    <div class="stats" id="mtotals"></div>
+    <div class="tablewrap glass">
+      <table id="mtable">
+        <thead><tr><th class="who">Employee</th><th>P</th><th>L</th><th>A</th><th>Hours</th><th>OT</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </section>
+</main>
+
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="now" class="on" aria-selected="true">Now</button>
+  <button role="tab" data-tab="today" aria-selected="false">Today</button>
+  <button role="tab" data-tab="month" aria-selected="false">Month</button>
+</nav>
+
+<div class="banner" id="banner" hidden></div>
+
+<div class="sheet" id="pinpad" hidden>
+  <form class="glass card" id="pinform">
+    <h2>Office PIN</h2>
+    <p class="muted">Klim shows the PIN on the attendance console, next to the <b>Phone</b> button.</p>
+    <input id="pininput" inputmode="numeric" autocomplete="one-time-code" maxlength="12"
+           pattern="[0-9]*" placeholder="4 digits" aria-label="Office PIN" required>
+    <p class="err" id="pinerr" role="alert"></p>
+    <button class="go" type="submit">Open tracking</button>
+  </form>
+</div>
+
+<script src="/app.js"></script>
+</body>
+</html>

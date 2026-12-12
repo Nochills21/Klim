@@ -1,0 +1,196 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klim — on-premises attendance</title>
+<meta name="description" content="Klim is a face-recognition attendance console that runs entirely on your own machine. Cameras, faces and the book stay in the building.">
+<meta name="theme-color" content="#171029">
+<link rel="stylesheet" href="styles.css">
+<link rel="icon" href="icon.png" type="image/png">
+</head>
+<body>
+<header class="top">
+  <a class="wordmark" href="#top">KLIM<span class="dot">.</span></a>
+  <nav>
+    <a href="#console">Console</a>
+    <a href="#how">How it works</a>
+    <a href="#download">Download</a>
+  </nav>
+  <a class="btn btn-small" href="#download">Get Klim</a>
+</header>
+
+<main id="top">
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="kicker">ON-PREMISES ATTENDANCE</p>
+      <h1>Your staff walk in.<br>The book writes itself.</h1>
+      <p class="lede">Klim watches your door camera, recognises the people you enrolled, and records the
+        punch. Every face template, every shift and every note stays on your machine — no cloud account,
+        no upload, no subscription.</p>
+      <div class="cta">
+        <a class="btn" href="https://github.com/Nochills21/Klim-Releases/releases/latest">
+          <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M8 1v8.6L4.9 6.5 3.7 7.7 8 12l4.3-4.3-1.2-1.2L8 9.6V1H8zM2 13h12v2H2z"/></svg>
+          Open the release page
+        </a>
+        <a class="btn btn-ghost" href="https://github.com/Nochills21/Klim-Releases/releases">Release notes</a>
+      </div>
+      <p class="fine">Windows 10/11 · 64-bit · v0.1.0 · free — the installer is still being attached to the release</p>
+    </div>
+
+    <div class="console" id="console" aria-label="Preview of the Klim console">
+      <div class="console-bar">
+        <span class="live">LIVE</span>
+        <span>FEED&nbsp;01 · 1280×720</span>
+        <span class="spacer"></span>
+        <span class="muted">09:02:14</span>
+      </div>
+      <div class="stage">
+        <div class="reticle r1"><i></i><b>FACE 0.99</b></div>
+        <div class="reticle r2"><i></i><b>S02 · KNOWN</b></div>
+        <div class="scan"></div>
+        <p class="stage-tag">ENTRY · DOOR</p>
+      </div>
+      <div class="console-log">
+        <p><time>09:02:10</time><span class="ok">PUNCH IN</span> Ann Lee · EMP-001 · 0.94</p>
+        <p><time>09:02:12</time><span>TRACK</span> S01 acquired · 1.2 s</p>
+        <p><time>09:02:13</time><span class="dim">MEMORY</span> P-0001 matched · 3 views</p>
+        <p><time>09:02:14</time><span class="warn">UNKNOWN</span> S02 not in face memory</p>
+      </div>
+      <div class="console-foot">
+        <span>SHIFT 09:00–17:30</span><span>1 IN · 0 OUT</span><span>OFFLINE</span>
+      </div>
+    </div>
+  </section>
+
+  <section class="strip">
+    <div><b>Local</b><span>recognition, tracking and the book</span></div>
+    <div><b>Encrypted</b><span>face templates sealed with Windows DPAPI</span></div>
+    <div><b>Read-only phone</b><span>the book on any phone, with a PIN</span></div>
+    <div><b>No account</b><span>no sign-in, no vendor, no rent</span></div>
+  </section>
+
+  <section id="how" class="how">
+    <h2>From unpacking to a real punch in four steps</h2>
+    <ol class="steps">
+      <li>
+        <span class="n">01</span>
+        <h3>Install</h3>
+        <p>A per-user installer. No administrator rights, no Python, no models to download — the
+          recogniser ships inside. The build is being attached to the 0.1.0 release.</p>
+      </li>
+      <li>
+        <span class="n">02</span>
+        <h3>Point a camera</h3>
+        <p>A USB webcam or an IP camera at the door. The first camera becomes the entry camera; add a
+          second one at the exit if people leave through another door.</p>
+      </li>
+      <li>
+        <span class="n">03</span>
+        <h3>Enrol your people</h3>
+        <p>Name and employee code, then let Klim learn the face from a few angles. Everyone else stays a
+          numbered stranger until you label them.</p>
+      </li>
+      <li>
+        <span class="n">04</span>
+        <h3>Work</h3>
+        <p>The book fills itself, the month's timesheet builds from it, and corrections are logged with a
+          reason instead of quietly rewriting history.</p>
+      </li>
+    </ol>
+  </section>
+
+  <section class="grid">
+    <article>
+      <h3>KlimFaces</h3>
+      <p>Detection, pose, quality and a fused recogniser running on the machine. A track keeps its
+        identity only while the match stays confident; a weak match is reported as uncertain, never
+        booked.</p>
+    </article>
+    <article>
+      <h3>Evidence, not guesses</h3>
+      <p>Every punch carries the camera, the score and the time. Missing punches are corrected by hand
+        with a note, and the audit log keeps the original.</p>
+    </article>
+    <article>
+      <h3>The console</h3>
+      <p>Live video with face web, gaze, pose, trails and dossiers. Ask the observer in plain language
+        what happened on a feed, or arm a watch and let it alert you.</p>
+    </article>
+    <article>
+      <h3>The phone page</h3>
+      <p>A small read-only server on your Wi-Fi shows today's punches and the month's timesheet. It is
+        PIN-gated, never returns face data, and the PIN is sealed in the book.</p>
+    </article>
+    <article>
+      <h3>Backup you own</h3>
+      <p>Optional one-way backup of the book, timesheets and corrections to your own Cloudflare D1
+        database. Biometrics never leave the PC.</p>
+    </article>
+    <article>
+      <h3>Yours</h3>
+      <p>SQLite on disk, keys sealed to your Windows profile, no telemetry. Uninstalling removes the
+        program and leaves your book alone.</p>
+    </article>
+  </section>
+
+  <section id="download" class="download">
+    <div>
+      <p class="kicker">DOWNLOAD</p>
+      <h2>Klim 0.1.0 for Windows</h2>
+      <p class="lede small">The release page is the download. The Windows installer
+        (Klim-Setup-0.1.0.exe, about 1.0 GB, roughly 2 GB installed) is still being added to that release:
+        it carries the recognition models and the console, and installs for the current user only. Until it
+        appears under Assets there is no file to download yet.</p>
+      <a class="btn" href="https://github.com/Nochills21/Klim-Releases/releases/latest">
+        Open the 0.1.0 release page
+      </a>
+      <p class="fine">No installer asset yet — this page will point at the file once it is uploaded. It will be an
+        unsigned build, so Windows SmartScreen may warn; the SHA-256 will be in the release notes.</p>
+    </div>
+    <dl class="spec">
+      <div><dt>System</dt><dd>Windows 10 or 11, 64-bit</dd></div>
+      <div><dt>Disk</dt><dd>~2 GB installed</dd></div>
+      <div><dt>Camera</dt><dd>USB webcam or RTSP/ONVIF</dd></div>
+      <div><dt>Installer</dt><dd>per-user, no admin</dd></div>
+      <div><dt>Data</dt><dd>%LOCALAPPDATA%\Klim</dd></div>
+      <div><dt>Price</dt><dd>free</dd></div>
+    </dl>
+  </section>
+
+  <section class="faq">
+    <h2>Questions people actually ask</h2>
+    <details>
+      <summary>Where does my data go?</summary>
+      <p>Nowhere. Face templates, thumbnails, sightings, punches and notes live in a SQLite database in
+        your Windows profile. Face templates are sealed with DPAPI, so another Windows account cannot read
+        them. The only outbound connections are optional: your Cloudflare D1 backup and, if you use it, the
+        AI observer's API.</p>
+    </details>
+    <details>
+      <summary>Can it run without internet?</summary>
+      <p>Yes. Recognition, tracking, the book, the timesheet and the phone page all work offline. The
+        observer and the cloud backup need a connection.</p>
+    </details>
+    <details>
+      <summary>What happens to someone who is not enrolled?</summary>
+      <p>They are tracked as an anonymous subject and enrolled as a numbered profile if they stay in view.
+        They are never booked, and Klim never guesses a name; the operator labels a profile.</p>
+    </details>
+    <details>
+      <summary>How do I remove it?</summary>
+      <p>Windows Settings → Apps → Klim → Uninstall, or the Start-menu entry. The program folder is
+        removed; the book in %LOCALAPPDATA%\Klim is kept so a reinstall keeps your history. Delete that
+        folder to remove the data.</p>
+    </details>
+  </section>
+</main>
+
+<footer>
+  <span class="wordmark">KLIM<span class="dot">.</span></span>
+  <span class="muted">On-premises attendance · v0.1.0</span>
+  <a href="https://github.com/Nochills21/Klim-Releases">Releases</a>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>

@@ -6,9 +6,9 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.analysis.pipeline import AnalysisSettings, FaceAnalyzer
-from gotham.inference.models import make_embedder
-from gotham.tracking.tracker import FaceTracker
+from klim.analysis.pipeline import AnalysisSettings, FaceAnalyzer
+from klim.inference.models import make_embedder
+from klim.tracking.tracker import FaceTracker
 from tests.synth import crossing_sequence, meet_and_return_sequence
 
 

@@ -10,13 +10,13 @@ import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from gotham.analysis.pipeline import AnalysisSettings, FaceAnalyzer
-from gotham.inference import adaface
-from gotham.inference.embedder import align112
-from gotham.inference.models import ARCFACE, FUSED, _ArcFaceAdapter, make_detector, make_embedder
-from gotham.inference.runtime import Session
-from gotham.memory.linker import face_thumb
-from gotham.memory.store import MemoryStore
+from klim.analysis.pipeline import AnalysisSettings, FaceAnalyzer
+from klim.inference import adaface
+from klim.inference.embedder import align112
+from klim.inference.models import ARCFACE, FUSED, _ArcFaceAdapter, make_detector, make_embedder
+from klim.inference.runtime import Session
+from klim.memory.linker import face_thumb
+from klim.memory.store import MemoryStore
 
 DATA = Path(__file__).parent / "data"
 
