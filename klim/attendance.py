@@ -32,6 +32,14 @@ MAX_CODE = 24
 MAX_NAME = 48
 MAX_DEPT = 40
 MAX_NOTE = 120
+# An observation older than this, compared with the person's last punch, is treated as a
+# delayed frame: it is recorded in the audit trail, never applied to attendance state.
+LATE_TOLERANCE_S = 2.0
+# Entry and exit cameras on the same doorway see a person within a second of each other.
+# An opposite-kind punch inside this window is the same moment seen twice, not a real
+# change of state, so it is not booked.
+MIN_FLIP_S = 2.0
+MIN_REASON = 3
 
 
 class AttendanceError(Exception):
@@ -146,6 +154,8 @@ class Attendance:
                 CREATE INDEX IF NOT EXISTS ix_ae_at ON attendance_events(at);
                 CREATE TABLE IF NOT EXISTS attendance_roles(
                     feed_id INTEGER PRIMARY KEY, role TEXT DEFAULT 'sight');
+                CREATE TABLE IF NOT EXISTS attendance_camera_roles(
+                    camera TEXT PRIMARY KEY, role TEXT DEFAULT 'sight');
                 CREATE UNIQUE INDEX IF NOT EXISTS ux_emp_code ON persons(emp_code) WHERE emp_code <> '';
                 CREATE TABLE IF NOT EXISTS attendance_settings(
                     key TEXT PRIMARY KEY, value TEXT);
@@ -158,6 +168,18 @@ class Attendance:
                 CREATE TABLE IF NOT EXISTS attendance_audit(
                     id INTEGER PRIMARY KEY, at REAL, action TEXT, detail TEXT DEFAULT '');
             """)
+            cols = {r[1] for r in db.execute("PRAGMA table_info(attendance_events)")}
+            for col, ddl in (("manual", "INTEGER DEFAULT 0"), ("operator", "TEXT DEFAULT ''"),
+                             ("reason", "TEXT DEFAULT ''"), ("superseded", "INTEGER DEFAULT 0"),
+                             ("camera", "TEXT DEFAULT ''"), ("created", "REAL DEFAULT 0")):
+                if col not in cols:
+                    db.execute(f"ALTER TABLE attendance_events ADD COLUMN {col} {ddl}")
+            cols = {r[1] for r in db.execute("PRAGMA table_info(attendance_audit)")}
+            for col, ddl in (("operator", "TEXT DEFAULT ''"), ("reason", "TEXT DEFAULT ''")):
+                if col not in cols:
+                    db.execute(f"ALTER TABLE attendance_audit ADD COLUMN {col} {ddl}")
+            db.execute("CREATE INDEX IF NOT EXISTS ix_ae_live ON attendance_events(person_id, at, id) "
+                       "WHERE superseded=0")
 
     def _restore(self):
         raw = self._raw_settings()
@@ -165,24 +187,56 @@ class Attendance:
         if isinstance(value, (int, float)):
             self.auto_out = max(1800.0, min(86400.0, float(value)))
 
+    def _audit(self, action: str, detail: str = "", operator: str = "", reason: str = "", db=None):
+        """Append to the audit trail. Callers that write other rows pass the same db/txn."""
+        (db or self.memory.db).execute(
+            "INSERT INTO attendance_audit(at, action, detail, operator, reason) VALUES(?,?,?,?,?)",
+            (time.time(), action, detail[:400], _clean(operator, MAX_NAME), _clean(reason, MAX_NOTE)))
+
     # ------------------------------------------------------------------ roles
     def role(self, feed_id: int) -> str:
         with self._lock:
             r = self.memory.db.execute("SELECT role FROM attendance_roles WHERE feed_id=?", (int(feed_id),)).fetchone()
         return r[0] if r and r[0] in ROLES else "sight"
 
+    def role_for(self, feed_id: int, camera: str = "") -> str:
+        """The role for a feed, preferring the camera's name over its session id.
+
+        Feed ids are handed out in the order cameras connect, so they can move between
+        restarts. A camera name (the source label) survives that, and wins when it has
+        a role of its own.
+        """
+        name = str(camera or "").strip()
+        if name:
+            with self._lock:
+                r = self.memory.db.execute("SELECT role FROM attendance_camera_roles WHERE camera=?",
+                                           (name,)).fetchone()
+            if r and r[0] in ROLES:
+                return r[0]
+        return self.role(feed_id)
+
     def roles(self) -> dict:
         with self._lock:
             rows = self.memory.db.execute("SELECT feed_id, role FROM attendance_roles").fetchall()
         return {int(fid): (role if role in ROLES else "sight") for fid, role in rows}
 
-    def set_role(self, feed_id: int, role: str) -> str:
+    def set_role(self, feed_id: int, role: str, operator: str = "", camera: str = "") -> str:
         role = str(role or "").strip().lower()
         if role not in ROLES:
             raise AttendanceError(f"unknown camera role {role!r}")
-        with self._lock:
-            self.memory.db.execute("INSERT INTO attendance_roles(feed_id, role) VALUES(?,?)"
-                                   "ON CONFLICT(feed_id) DO UPDATE SET role=excluded.role", (int(feed_id), role))
+        fid, name = int(feed_id), _clean(camera, 80)
+        with self.memory.transaction() as db:
+            row = db.execute("SELECT role FROM attendance_roles WHERE feed_id=?", (fid,)).fetchone()
+            old = row[0] if row else "sight"
+            db.execute("INSERT INTO attendance_roles(feed_id, role) VALUES(?,?)"
+                       "ON CONFLICT(feed_id) DO UPDATE SET role=excluded.role", (fid, role))
+            if name:
+                db.execute("INSERT INTO attendance_camera_roles(camera, role) VALUES(?,?)"
+                           "ON CONFLICT(camera) DO UPDATE SET role=excluded.role", (name, role))
+            if old != role:
+                where = f"FEED-{fid:02d}" + (f" ({name})" if name else "")
+                self._audit("role-changed", f"{where} {old} -> {role}", operator, db)
+        self.version += 1
         return role
 
     def first_run_entry(self, feed_ids) -> int | None:
@@ -212,14 +266,16 @@ class Attendance:
                 LEFT JOIN (SELECT person_id, COUNT(*) n FROM sightings GROUP BY person_id) s ON s.person_id = p.id
                 LEFT JOIN (SELECT person_id, COUNT(*) n FROM exemplars GROUP BY person_id) e ON e.person_id = p.id
                 LEFT JOIN attendance_events le ON le.id =
-                    (SELECT a.id FROM attendance_events a WHERE a.person_id = p.id
+                    (SELECT a.id FROM attendance_events a WHERE a.person_id = p.id AND a.superseded = 0
                      ORDER BY a.at DESC, a.id DESC LIMIT 1)
                 WHERE p.emp_code <> '' ORDER BY p.emp_code""").fetchall()
 
     def _last_event(self, pid: int):
+        """The newest live punch. Superseded rows are history, not state."""
         with self._lock:
             return self.memory.db.execute("SELECT kind, at, feed_id, auto FROM attendance_events "
-                                          "WHERE person_id=? ORDER BY at DESC, id DESC LIMIT 1", (int(pid),)).fetchone()
+                                          "WHERE person_id=? AND superseded=0 "
+                                          "ORDER BY at DESC, id DESC LIMIT 1", (int(pid),)).fetchone()
 
     def employees(self) -> list[dict]:
         out = []
@@ -374,7 +430,8 @@ class Attendance:
             return None
         return {"leave": row[0] or "", "note": row[1] or "", "in_at": row[2], "out_at": row[3]}
 
-    def set_day(self, person_id: int, day, in_hm=None, out_hm=None, note: str = "", leave: str = "") -> dict:
+    def set_day(self, person_id: int, day, in_hm=None, out_hm=None, note: str = "", leave: str = "",
+                reason: str = "", operator: str = "") -> dict:
         pid, day = int(person_id), _clean_day(day)
         if not self.employ(pid):
             raise AttendanceError("That person is not on the roster.")
@@ -392,88 +449,220 @@ class Attendance:
         base = _midnight(day)
         in_at = base + in_min * 60 if in_min is not None else None
         out_at = base + out_min * 60 if out_min is not None else None
-        with self._lock:
-            self.memory.db.execute("""INSERT INTO attendance_days(person_id, day, leave, note, in_at, out_at, updated)
+        with self.memory.transaction() as db:
+            db.execute("""INSERT INTO attendance_days(person_id, day, leave, note, in_at, out_at, updated)
                 VALUES(?,?,?,?,?,?,?) ON CONFLICT(person_id, day) DO UPDATE SET
                 leave=excluded.leave, note=excluded.note, in_at=excluded.in_at, out_at=excluded.out_at,
                 updated=excluded.updated""",
-                                   (pid, day, leave, _clean(note, MAX_NOTE), in_at, out_at, time.time()))
-            self.memory.db.execute("INSERT INTO attendance_audit(at, action, detail) VALUES(?,?,?)",
-                                   (time.time(), "day", f"{pid} {day} {_hm(in_min) if in_min is not None else '-'}"
-                                                         f"/{_hm(out_min) if out_min is not None else '-'} {leave}"))
+                       (pid, day, leave, _clean(note, MAX_NOTE), in_at, out_at, time.time()))
+            self._audit("day", f"{pid} {day} {_hm(in_min) if in_min is not None else '-'}"
+                                f"/{_hm(out_min) if out_min is not None else '-'} {leave}",
+                        operator, reason or note, db)
         self.version += 1
         return {"person": pid, "day": day}
 
-    def clear_day(self, person_id: int, day) -> dict:
+    def clear_day(self, person_id: int, day, reason: str = "", operator: str = "") -> dict:
         pid, day = int(person_id), _clean_day(day)
-        with self._lock:
-            self.memory.db.execute("DELETE FROM attendance_days WHERE person_id=? AND day=?", (pid, day))
-            self.memory.db.execute("INSERT INTO attendance_audit(at, action, detail) VALUES(?,?,?)",
-                                   (time.time(), "day-cleared", f"{pid} {day}"))
+        with self.memory.transaction() as db:
+            db.execute("DELETE FROM attendance_days WHERE person_id=? AND day=?", (pid, day))
+            self._audit("day-cleared", f"{pid} {day}", operator, reason, db)
         self.version += 1
         return {"person": pid, "day": day}
 
     def audit(self, limit: int = 40) -> list[dict]:
         with self._lock:
-            rows = self.memory.db.execute("SELECT at, action, detail FROM attendance_audit "
+            rows = self.memory.db.execute("SELECT at, action, detail, operator, reason FROM attendance_audit "
                                           "ORDER BY id DESC LIMIT ?", (int(limit),)).fetchall()
-        return [{"at": r[0], "clock": clock(r[0]), "action": r[1], "detail": r[2] or ""} for r in rows]
+        return [{"at": r[0], "clock": clock(r[0]), "action": r[1], "detail": r[2] or "",
+                 "operator": r[3] or "", "reason": r[4] or ""} for r in rows]
 
     # ------------------------------------------------------------------ book
-    def _record(self, pid: int, kind: str, at: float, feed_id, source: str, score: float, auto: bool = False) -> dict:
-        with self._lock:
-            cur = self.memory.db.execute("INSERT INTO attendance_events(person_id, kind, at, feed_id, source, score, auto) "
-                                         "VALUES(?,?,?,?,?,?,?)",
-                                         (int(pid), kind, float(at), None if feed_id is None else int(feed_id),
-                                          source or "", float(score or 0), 1 if auto else 0))
-        return {"id": cur.lastrowid, "person": pid, "kind": kind, "at": at, "feed": feed_id, "auto": bool(auto)}
+    def _record(self, pid: int, kind: str, at: float, feed_id, source: str, score: float,
+                auto: bool = False, manual: bool = False, operator: str = "", reason: str = "",
+                camera: str = "", db=None) -> dict:
+        """Insert one punch. The caller owns the transaction."""
+        cur = (db or self.memory.db).execute(
+            "INSERT INTO attendance_events(person_id, kind, at, feed_id, source, score, auto, manual, "
+            "operator, reason, camera, created) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)",
+            (int(pid), kind, float(at), None if feed_id is None else int(feed_id), source or "",
+             float(score or 0), 1 if auto else 0, 1 if manual else 0, _clean(operator, MAX_NAME),
+             _clean(reason, MAX_NOTE), _clean(camera, 80), time.time()))
+        return {"id": cur.lastrowid, "person": pid, "kind": kind, "at": at, "feed": feed_id,
+                "auto": bool(auto), "manual": bool(manual)}
+
+    def _audit_throttled(self, action: str, detail: str, bucket: float = 60.0, db=None) -> None:
+        """At most one audit row per action/detail per minute, so a delayed stream cannot flood."""
+        db = db or self.memory.db
+        row = db.execute("SELECT at FROM attendance_audit WHERE action=? AND detail=? "
+                         "ORDER BY id DESC LIMIT 1", (action, detail)).fetchone()
+        if row is None or time.time() - float(row[0] or 0) > bucket:
+            self._audit(action, detail, db=db)
+
+    def _booking(self, pid: int, role: str, now: float, last, feed_id=None) -> tuple[str, str]:
+        """Decide one observation. Returns (decision, why) where decision is the event kind,
+        'duplicate', 'late' or 'no-entry'. Pure apart from the caller's transaction."""
+        if last is not None and now < float(last[1]) - LATE_TOLERANCE_S:
+            return "late", f"observation at {clock(now)} is older than the last punch at {clock(float(last[1]))}"
+        different_camera = (last is not None and feed_id is not None and last[2] is not None
+                            and int(last[2]) != int(feed_id))
+        if different_camera and 0 <= now - float(last[1]) < MIN_FLIP_S and last[0] != role:
+            return "duplicate", "the other doorway saw the same moment"
+        if role == "in":
+            return ("duplicate", "already booked in") if last is not None and last[0] == "in" else ("in", "")
+        if last is None or last[0] != "in":
+            return "no-entry", "no valid entry to close"
+        return "out", ""
 
     def observe(self, feed_id: int, role: str, people: list, now: float | None = None,
-                min_score: float | None = None) -> list[dict]:
+                min_score: float | None = None, camera: str = "") -> list[dict]:
         """Book `people` ([(person_id, score)]) seen on a feed with a given role.
 
-        `min_score` is the recogniser's confident-match threshold; anything below it is a
-        weak identity and is not booked."""
+        The whole batch is one immediate transaction: the last punch is read and the next
+        one written without another writer in between. `min_score` is the recogniser's
+        confident-match threshold; anything below it is a weak identity and is not booked.
+        A duplicate entry, an exit with no entry, and a delayed frame change nothing; a
+        delayed frame is noted in the audit trail.
+        """
         if role not in ("in", "out") or not people:
             return []
         floor = MIN_SCORE if min_score is None else float(min_score)
-        now = time.time() if now is None else now
+        now = time.time() if now is None else float(now)
+        source = "entry camera" if role == "in" else "exit camera"
         moved = []
-        for pid, score in people:
-            if pid is None or float(score or 0) < floor or not self.employ(pid):
-                continue
-            last = self._last_event(pid)
-            if role == "in" and (last is None or last[0] != "in"):
-                moved.append(self._record(pid, "in", now, feed_id, "entry camera", score))
-            elif role == "out" and last is not None and last[0] == "in":
-                moved.append(self._record(pid, "out", now, feed_id, "exit camera", score))
+        with self.memory.transaction() as db:
+            for pid, score in people:
+                if pid is None or float(score or 0) < floor:
+                    continue
+                row = db.execute("SELECT emp_code FROM persons WHERE id=?", (int(pid),)).fetchone()
+                if row is None or not row[0]:
+                    continue
+                last = db.execute("SELECT kind, at, feed_id, auto FROM attendance_events "
+                                  "WHERE person_id=? AND superseded=0 ORDER BY at DESC, id DESC LIMIT 1",
+                                  (int(pid),)).fetchone()
+                decision, why = self._booking(int(pid), role, now, last, feed_id)
+                if decision == "late":
+                    self._audit_throttled("late-observation", f"{pid} {role}: {why}", db=db)
+                    continue
+                if decision in ("duplicate", "no-entry"):
+                    continue
+                moved.append(self._record(int(pid), decision, now, feed_id, source, score,
+                                          camera=camera, db=db))
+        if moved:
+            self.version += 1
         return moved
 
     def sweep(self, now: float | None = None) -> list[dict]:
-        """Close anyone still booked in after they have not been seen for auto_out."""
-        now = time.time() if now is None else now
-        closed = []
+        """Close anyone still booked in after they have not been seen for auto_out.
+
+        Each close re-reads the punch inside the transaction, so a person who was just
+        booked out by a camera is not closed twice.
+        """
+        now = time.time() if now is None else float(now)
         with self._lock:
             rows = self.memory.db.execute("""
                 SELECT a.person_id, MAX(a.at), p.last_seen,
                        COALESCE((SELECT MAX(s.end) FROM sightings s WHERE s.person_id = a.person_id), 0)
                 FROM attendance_events a JOIN persons p ON p.id = a.person_id
-                WHERE a.kind = 'in' AND a.id = (SELECT MAX(b.id) FROM attendance_events b
-                                                WHERE b.person_id = a.person_id)
+                WHERE a.kind = 'in' AND a.superseded = 0
+                  AND a.id = (SELECT b.id FROM attendance_events b
+                              WHERE b.person_id = a.person_id AND b.superseded = 0
+                              ORDER BY b.at DESC, b.id DESC LIMIT 1)
                 GROUP BY a.person_id""").fetchall()
+        closed = []
         for pid, opened, last_seen, last_sighting in rows:
             seen = max(float(opened or 0), float(last_seen or 0), float(last_sighting or 0))
             if now - seen < self.auto_out:
                 continue
-            closed.append(self._record(pid, "out", max(seen, float(opened or 0) + 1.0), None,
-                                       f"auto-checkout after {self.auto_out / 3600:.0f}h unseen", 0, auto=True))
+            at = max(float(opened or 0) + 1.0, min(now, seen + self.auto_out))
+            with self.memory.transaction() as db:
+                last = db.execute("SELECT kind, at FROM attendance_events WHERE person_id=? "
+                                  "AND superseded=0 ORDER BY at DESC, id DESC LIMIT 1", (int(pid),)).fetchone()
+                if last is None or last[0] != "in":
+                    continue
+                closed.append(self._record(int(pid), "out", at, None,
+                                           f"auto-checkout after {self.auto_out / 3600:.0f}h unseen", 0,
+                                           auto=True, db=db))
+        if closed:
+            self.version += 1
         return closed
+
+    # ------------------------------------------------- manual and corrections
+    def manual_punch(self, person_id: int, kind: str, reason: str, operator: str,
+                     at: float | None = None) -> dict:
+        """An operator books a punch without a camera, when recognition cannot decide.
+
+        It is marked manual, names the operator and needs a reason. It obeys the same
+        entry/exit order as a camera punch, so it can never create a duplicate entry or
+        an exit with no entry.
+        """
+        pid, kind = int(person_id), str(kind or "").strip().lower()
+        reason, operator = _clean(reason, MAX_NOTE), _clean(operator, MAX_NAME)
+        if kind not in ("in", "out"):
+            raise AttendanceError("A manual punch is 'in' or 'out'.")
+        if len(reason) < MIN_REASON:
+            raise AttendanceError("A manual punch needs a reason.")
+        if not operator:
+            raise AttendanceError("A manual punch needs the operator's name.")
+        if not self.employ(pid):
+            raise AttendanceError("That person is not on the roster.")
+        at = time.time() if at is None else float(at)
+        with self.memory.transaction() as db:
+            last = db.execute("SELECT kind, at FROM attendance_events WHERE person_id=? AND superseded=0 "
+                              "ORDER BY at DESC, id DESC LIMIT 1", (pid,)).fetchone()
+            if last is not None and at < float(last[1]) - LATE_TOLERANCE_S:
+                raise AttendanceError(f"That time is before the last punch at {clock(float(last[1]))}. "
+                                      f"Correct the punch instead of adding an older one.")
+            if kind == "in" and last is not None and last[0] == "in":
+                raise AttendanceError(f"Already booked in at {clock(float(last[1]))}.")
+            if kind == "out" and (last is None or last[0] != "in"):
+                raise AttendanceError("There is no entry to close.")
+            event = self._record(pid, kind, at, None, f"manual {kind}", 0, manual=True,
+                                 operator=operator, reason=reason, camera="operator", db=db)
+            self._audit("manual-punch", f"{pid} {kind} event {event['id']}", operator, reason, db)
+        self.version += 1
+        return event
+
+    def correct_event(self, event_id: int, reason: str, operator: str,
+                      kind: str | None = None, at: float | None = None) -> dict:
+        """Supersede one punch with a corrected copy. The original row is kept.
+
+        Callers need a reason and an operator. The old row is flagged `superseded=1`
+        (never deleted or edited), the new row is marked manual and both are tied
+        together by the audit trail.
+        """
+        reason, operator = _clean(reason, MAX_NOTE), _clean(operator, MAX_NAME)
+        if len(reason) < MIN_REASON:
+            raise AttendanceError("A correction needs a reason.")
+        if not operator:
+            raise AttendanceError("A correction needs the operator's name.")
+        with self.memory.transaction() as db:
+            row = db.execute("SELECT person_id, kind, at, feed_id, superseded FROM attendance_events "
+                             "WHERE id=?", (int(event_id),)).fetchone()
+            if row is None:
+                raise AttendanceError(f"No punch with id {event_id}.")
+            pid, old_kind, old_at, feed_id, superseded = row
+            if superseded:
+                raise AttendanceError(f"Punch {event_id} is already superseded.")
+            new_kind = str(kind or old_kind).strip().lower()
+            if new_kind not in ("in", "out"):
+                raise AttendanceError("A corrected punch is 'in' or 'out'.")
+            new_at = float(old_at if at is None else at)
+            db.execute("UPDATE attendance_events SET superseded=1 WHERE id=?", (int(event_id),))
+            event = self._record(pid, new_kind, new_at, feed_id, "correction", 0, manual=True,
+                                 operator=operator, reason=reason, camera="operator", db=db)
+            self._audit("punch-corrected",
+                        f"{pid} event {event_id} {old_kind} {clock(float(old_at))} -> "
+                        f"{new_kind} {clock(new_at)} (new event {event['id']})",
+                        operator, reason, db)
+        self.version += 1
+        return event
 
     # -------------------------------------------------------------- day facts
     def _events_for(self, pid: int, start: float, end: float) -> list[tuple[str, float]]:
         with self._lock:
             rows = self.memory.db.execute("SELECT kind, at FROM attendance_events "
-                                          "WHERE person_id=? AND at >= ? AND at < ? ORDER BY at, id",
+                                          "WHERE person_id=? AND superseded=0 AND at >= ? AND at < ? "
+                                          "ORDER BY at, id",
                                           (int(pid), float(start), float(end))).fetchall()
         return [(r[0], float(r[1])) for r in rows]
 
@@ -567,7 +756,8 @@ class Attendance:
             joined = {r[0]: r[1] for r in
                       self.memory.db.execute("SELECT id, created FROM persons").fetchall()}
             rows = self.memory.db.execute("SELECT person_id, kind, at FROM attendance_events "
-                                          "WHERE at >= ? AND at < ? ORDER BY at, id", (first_at, last_at)).fetchall()
+                                          "WHERE superseded=0 AND at >= ? AND at < ? "
+                                          "ORDER BY at, id", (first_at, last_at)).fetchall()
             over_rows = self.memory.db.execute("SELECT person_id, day, leave, note, in_at, out_at FROM attendance_days "
                                                "WHERE day BETWEEN ? AND ?", (first_day, last_day)).fetchall()
         events: dict[tuple[int, str], list] = {}
@@ -663,18 +853,22 @@ class Attendance:
             if since is None:
                 rows = self.memory.db.execute("""
                     SELECT a.id, a.person_id, COALESCE(p.label, ''), COALESCE(p.emp_code, ''), a.kind, a.at,
-                           a.feed_id, COALESCE(a.source, ''), a.score, a.auto
+                           a.feed_id, COALESCE(a.source, ''), a.score, a.auto, a.manual, COALESCE(a.operator, ''),
+                           COALESCE(a.reason, ''), COALESCE(a.camera, '')
                     FROM attendance_events a LEFT JOIN persons p ON p.id = a.person_id
-                    ORDER BY a.at DESC, a.id DESC LIMIT ?""", (int(limit),)).fetchall()
+                    WHERE a.superseded = 0 ORDER BY a.at DESC, a.id DESC LIMIT ?""", (int(limit),)).fetchall()
             else:
                 rows = self.memory.db.execute("""
                     SELECT a.id, a.person_id, COALESCE(p.label, ''), COALESCE(p.emp_code, ''), a.kind, a.at,
-                           a.feed_id, COALESCE(a.source, ''), a.score, a.auto
+                           a.feed_id, COALESCE(a.source, ''), a.score, a.auto, a.manual, COALESCE(a.operator, ''),
+                           COALESCE(a.reason, ''), COALESCE(a.camera, '')
                     FROM attendance_events a LEFT JOIN persons p ON p.id = a.person_id
-                    WHERE a.at >= ? ORDER BY a.at DESC, a.id DESC""", (float(since),)).fetchall()
+                    WHERE a.superseded = 0 AND a.at >= ? ORDER BY a.at DESC, a.id DESC""",
+                    (float(since),)).fetchall()
         return [{"id": r[0], "person": r[1], "name": r[2] or f"P-{r[1]:04d}", "code": r[3], "kind": r[4],
                  "at": r[5], "clock": clock(r[5]), "feed": r[6], "source": r[7], "score": round(float(r[8]), 2),
-                 "auto": bool(r[9])} for r in rows]
+                 "auto": bool(r[9]), "manual": bool(r[10]), "operator": r[11], "reason": r[12],
+                 "camera": r[13]} for r in rows]
 
     def state(self, limit: int = 60) -> dict:
         start, end = day_bounds()

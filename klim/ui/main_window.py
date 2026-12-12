@@ -644,6 +644,11 @@ class MainWindow(QMainWindow):
                 self.log("MEMORY", r)
                 self.js(f"G.say({json.dumps(r.split(' (')[0].upper())})")
 
+    @staticmethod
+    def operator_name() -> str:
+        """Who is at the console, for the audit trail. KLIM_OPERATOR wins."""
+        return (os.environ.get("KLIM_OPERATOR") or os.environ.get("USERNAME") or "operator").strip()[:48]
+
     def _attendance_action(self, name: str, a: dict):
         if self.attendance is None:
             self.js("G.attNotice('Face memory is unavailable, so attendance cannot run.')")
@@ -656,7 +661,9 @@ class MainWindow(QMainWindow):
                 fid = int(a["feed"])
                 if self.hub.feeds.get(fid) is None:
                     raise ValueError("That camera is no longer connected.")
-                role = self.attendance.set_role(fid, a.get("role", "sight"))
+                feed = self.hub.feeds.get(fid)
+                role = self.attendance.set_role(fid, a.get("role", "sight"), self.operator_name(),
+                                                camera=feed.spec.label if feed is not None else "")
                 wording = {"in": "an entry", "out": "an exit", "sight": "a sighting"}[role]
                 self.log("ATTENDANCE", f"FEED-{fid:02d} role set to {role.upper()}")
                 self.js(f"G.attNotice({json.dumps('FEED-%02d is now %s camera' % (fid, wording))})")
@@ -681,10 +688,26 @@ class MainWindow(QMainWindow):
                                        f"{len(st['days'])} working days")
                 self.js(f"G.attNotice({json.dumps('Shift %s-%s saved' % (st['start_text'], st['end_text']))})")
                 self.push_state()
+            elif name == "att_punch":
+                ev = self.attendance.manual_punch(int(a["person"]), a.get("kind", ""),
+                                                  a.get("reason", ""), self.operator_name())
+                self.log("ATTENDANCE", f"manual {ev['kind']} recorded for {a.get('person')} "
+                                       f"by {self.operator_name()}: {a.get('reason')}")
+                self.js("G.attNotice('Manual punch recorded')")
+                self.push_state()
+            elif name == "att_correct":
+                ev = self.attendance.correct_event(int(a["event"]), a.get("reason", ""),
+                                                   self.operator_name(), a.get("kind") or None)
+                self.log("ATTENDANCE", f"punch {a.get('event')} corrected to {ev['kind']} "
+                                       f"by {self.operator_name()}: {a.get('reason')}")
+                self.js("G.attNotice('Punch corrected')")
+                self.push_state()
             elif name == "att_day":
                 day = a.get("day", "")
                 self.attendance.set_day(int(a["person"]), day, a.get("in", ""),
-                                        a.get("out", ""), a.get("note", ""), a.get("leave", ""))
+                                        a.get("out", ""), a.get("note", ""), a.get("leave", ""),
+                                        reason=a.get("reason", "") or a.get("note", ""),
+                                        operator=self.operator_name())
                 if "holiday" in a:
                     if str(a.get("holiday")) in ("1", "True", "true"):
                         self.attendance.set_holiday(day)
@@ -694,7 +717,8 @@ class MainWindow(QMainWindow):
                 self.js("G.attNotice('Day saved')")
                 self.push_state()
             elif name == "att_day_clear":
-                self.attendance.clear_day(int(a["person"]), a.get("day", ""))
+                self.attendance.clear_day(int(a["person"]), a.get("day", ""),
+                                          reason=a.get("reason", ""), operator=self.operator_name())
                 self.log("ATTENDANCE", f"day {a.get('day')} correction cleared")
                 self.js("G.attNotice('Correction cleared')")
                 self.push_state()
@@ -953,6 +977,52 @@ class MainWindow(QMainWindow):
             self.log("OBSERVER", f"{which} key stored (encrypted, this PC only) · model {self.observer.model_name}")
             self.log("OBSERVER", "questions are sent to the provider only after :consent yes (type :consent to read)")
             self.js("G.say('KEY ACCEPTED · :CONSENT TO ENABLE')")
+            return
+        if text.lower().startswith(":punch "):
+            if self.attendance is None:
+                self.log("ATTENDANCE", "face memory is unavailable, so attendance cannot run")
+                return
+            parts = text.split(None, 3)
+            if len(parts) < 4:
+                self.log("ATTENDANCE", "usage: :punch <P-0003|label> <in|out> <reason>")
+                return
+            pid = self.hub.parse_person(parts[1])
+            try:
+                ev = self.attendance.manual_punch(pid, parts[2], parts[3], self.operator_name())
+                self.log("ATTENDANCE", f"manual {ev['kind']} for {parts[1]} by {self.operator_name()}")
+                self.js(f"G.say('MANUAL {ev['kind'].upper()} RECORDED')")
+                self.push_state()
+            except Exception as e:
+                self.log("ATTENDANCE", str(e), "alert")
+                self.js(f"G.say({json.dumps(str(e)[:60].upper())})")
+            return
+        if text.lower().startswith(":correct "):
+            if self.attendance is None:
+                self.log("ATTENDANCE", "face memory is unavailable, so attendance cannot run")
+                return
+            parts = text.split(None, 3)
+            if len(parts) < 4 or parts[2].lower() not in ("in", "out"):
+                self.log("ATTENDANCE", "usage: :correct <punch id> <in|out> <reason> (see :punches)")
+                return
+            try:
+                ev = self.attendance.correct_event(int(parts[1]), parts[3], self.operator_name(), parts[2])
+                self.log("ATTENDANCE", f"punch {parts[1]} corrected to {ev['kind']} by {self.operator_name()}")
+                self.js(f"G.say('PUNCH {parts[1]} CORRECTED')")
+                self.push_state()
+            except Exception as e:
+                self.log("ATTENDANCE", str(e), "alert")
+                self.js(f"G.say({json.dumps(str(e)[:60].upper())})")
+            return
+        if text.lower().startswith(":punches"):
+            if self.attendance is None:
+                self.log("ATTENDANCE", "face memory is unavailable, so attendance cannot run")
+                return
+            for ev in self.attendance.events(limit=12):
+                tag = "MANUAL" if ev["manual"] else ("AUTO" if ev["auto"] else "CAMERA")
+                who = f"{ev['clock']} {ev['name']} {ev['kind'].upper()} #{ev['id']} {tag}"
+                if ev["reason"]:
+                    who += f" - {ev['reason']} ({ev['operator']})"
+                self.log("ATTENDANCE", who)
             return
         if self.observer.busy:
             self.js("G.say('PROCESSING PREVIOUS COMMAND')")

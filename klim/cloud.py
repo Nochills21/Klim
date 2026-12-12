@@ -196,6 +196,15 @@ def _has_table(db, name: str) -> bool:
         return False
 
 
+def _live(clause: str, db, alias: str = "") -> str:
+    """Add `superseded=0` only when the column exists (older book before migration)."""
+    try:
+        cols = {r[1] for r in db.execute("PRAGMA table_info(attendance_events)")}
+    except sqlite3.Error:
+        return clause
+    return f"{clause} AND {alias}superseded=0" if "superseded" in cols else clause
+
+
 RESTORE_ROLES = ("in", "out", "sight")
 DAY_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 CLOCK_RE = re.compile(r"^([01]\d|2[0-3]):[0-5]\d$")
@@ -612,7 +621,8 @@ class CloudBackup:
         last = int(self._state.get("last_event_id") or 0)
         try:
             with self.memory._lock:
-                row = self.memory.db.execute("SELECT COUNT(*) FROM attendance_events WHERE id > ?",
+                where = _live("WHERE id > ?", self.memory.db)
+                row = self.memory.db.execute(f"SELECT COUNT(*) FROM attendance_events {where}",
                                              (last,)).fetchone()
             count = int(row[0] or 0)
         except sqlite3.Error:
@@ -857,11 +867,12 @@ class CloudBackup:
             db = self.memory.db
             if not _has_table(db, "attendance_events"):
                 return []
-            rows = db.execute("""
+            where = _live("WHERE a.id > ?", db, "a.")
+            rows = db.execute(f"""
                 SELECT a.id, a.person_id, COALESCE(p.label, ''), COALESCE(p.emp_code, ''), a.kind, a.at,
                        a.feed_id, COALESCE(a.source, ''), COALESCE(a.score, 0), COALESCE(a.auto, 0)
                 FROM attendance_events a LEFT JOIN persons p ON p.id = a.person_id
-                WHERE a.id > ? ORDER BY a.id LIMIT ?""", (last, int(limit))).fetchall()
+                {where} ORDER BY a.id LIMIT ?""", (last, int(limit))).fetchall()
         return [(int(r[0]), {
             "_id": f"{device}:{int(r[0])}", "device": device, "event": int(r[0]), "person": r[1],
             "name": r[2] or "", "code": r[3] or "", "kind": r[4], "at": _utc(r[5]),

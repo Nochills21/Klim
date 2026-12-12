@@ -4,6 +4,7 @@ import os
 import sqlite3
 import threading
 import time
+from contextlib import contextmanager
 from dataclasses import dataclass, replace
 from pathlib import Path
 
@@ -63,9 +64,23 @@ class MemoryStore:
         d.mkdir(parents=True, exist_ok=True)
         self.path = d / "memory.db"
         self._lock = threading.RLock()
-        self.db = sqlite3.connect(str(self.path), check_same_thread=False, isolation_level=None)
-        self.db.execute("PRAGMA journal_mode=WAL")
-        self.db.execute("PRAGMA foreign_keys=ON")
+        try:
+            self.db = sqlite3.connect(str(self.path), check_same_thread=False, isolation_level=None)
+            self.db.execute("PRAGMA journal_mode=WAL")
+            self.db.execute("PRAGMA foreign_keys=ON")
+            self.db.execute("PRAGMA busy_timeout=5000")
+            # WAL with synchronous=FULL keeps a committed punch after a power cut. The cost
+            # is one flush per write, which is nothing next to model inference.
+            self.db.execute("PRAGMA synchronous=FULL")
+        except sqlite3.DatabaseError as e:
+            try:
+                self.db.close()
+            except Exception:
+                pass
+            raise RuntimeError(
+                f"face memory at {self.path} cannot be opened ({e}). The file was not changed "
+                f"or deleted. Move it aside yourself after making a copy, or restore a backup."
+            ) from e
         self.db.executescript("""
             CREATE TABLE IF NOT EXISTS persons(
                 id INTEGER PRIMARY KEY, label TEXT DEFAULT '', created REAL, first_seen REAL, last_seen REAL,
@@ -129,6 +144,53 @@ class MemoryStore:
         if not self.migrate_from and not self.needs_audit:
             self.stray_removed = len(self.remove_stray_views())
 
+
+    # ------------------------------------------------------------ durability
+    @contextmanager
+    def transaction(self):
+        """One atomic write unit under the store lock.
+
+        Uses BEGIN IMMEDIATE so a second writer waits instead of interleaving its read
+        and write. A failure rolls every statement back. Nested use joins the outer
+        transaction instead of committing early.
+        """
+        with self._lock:
+            if self.db.in_transaction:
+                yield self.db
+                return
+            self.db.execute("BEGIN IMMEDIATE")
+            try:
+                yield self.db
+            except BaseException:
+                self.db.rollback()
+                raise
+            else:
+                self.db.commit()
+
+    def integrity(self) -> dict:
+        """Read-only integrity report. Never repairs and never deletes anything."""
+        with self._lock:
+            quick = [r[0] for r in self.db.execute("PRAGMA quick_check").fetchall()]
+            foreign = self.db.execute("PRAGMA foreign_key_check").fetchall()
+            journal = self.db.execute("PRAGMA journal_mode").fetchone()
+        return {"ok": quick == ["ok"] and not foreign, "quick_check": quick,
+                "foreign_key_violations": len(foreign), "journal_mode": journal[0] if journal else ""}
+
+    def backup_to(self, target: Path) -> str:
+        """A consistent copy of the whole database, WAL included.
+
+        sqlite3's backup API takes the snapshot inside SQLite, so a write that happens
+        during the copy cannot leave a half-applied punch in the backup.
+        """
+        target = Path(target)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        with self._lock:
+            dest = sqlite3.connect(str(target))
+            try:
+                self.db.backup(dest)
+            finally:
+                dest.close()
+        return str(target)
 
     # ------------------------------------------------------- match threshold
     # RecogniserProfile.match ships a value tuned without measurements. The calibration

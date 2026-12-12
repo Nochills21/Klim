@@ -284,8 +284,10 @@ class Hub:
                             continue
                         people.append((t.person_id, float(t.person_score)))
                     if people:
+                        camera = str(getattr(getattr(f, "spec", None), "label", "") or "")
                         try:
-                            self.attendance.observe(f.id, self.attendance.role(f.id), people, frame_wall)
+                            self.attendance.observe(f.id, self.attendance.role_for(f.id, camera),
+                                                    people, frame_wall, camera=camera)
                         except Exception as e:
                             print(f"[attendance] observe failed: {e!r}", flush=True)
             if stamp or f.id not in self.activity:
