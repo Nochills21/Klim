@@ -9,7 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from klim.assistant import keys
+from klim.assistant import consent, keys
 from klim.assistant import openrouter as orr
 from klim.assistant.observer import SYSTEM, Observer
 from klim.core.hub import Hub
@@ -45,6 +45,8 @@ class TestOpenRouter(unittest.TestCase):
         hub.display, hub.display_help = Layers(), LAYER_HELP
         obs = Observer(hub, load_saved=False)
         obs.or_key = "sk-or-test"
+        # These tests exercise the provider loop, not the consent gate (tests/test_consent.py).
+        self.enterContext(mock.patch.object(consent, "granted", return_value=True))
         return hub, obs
 
     def run_ask(self, obs, text):

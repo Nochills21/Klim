@@ -95,7 +95,8 @@ class Hub:
         self.memory = None
         self.attendance = None
         self.liveness = Liveness()
-        self._pad_said: dict[tuple[int, int], str] = {}
+        self._pad_said: dict[tuple[int, int, int], str] = {}
+        self._feed_session: dict[int, int] = {}
         self._att_sweep = 0.0
         self.display = None
         self.display_help: dict[str, str] = {}
@@ -200,17 +201,22 @@ class Hub:
             self._pending_alerts.clear()
         return ev, al
 
-    def _pad_note(self, feed_id, track_id, pad):
-        """Say once per track why a known face was not booked, so silence is not a mystery."""
-        key = (feed_id, track_id)
+    def _pad_note(self, feed_id, session, track_id, pad):
+        """Say once per subject per session why a known face was not booked."""
+        key = (feed_id, session, track_id)
         if self._pad_said.get(key) == pad["why"]:
             return
         if len(self._pad_said) > 1000:
             self._pad_said.clear()
         self._pad_said[key] = pad["why"]
-        print(f"[liveness] {_fname(feed_id)} {_sname(track_id)} not booked: {pad['why']} "
-              f"(frames {pad['frames']}, motion {pad['motion']:.4f}, blinks {pad['blinks']})",
-              flush=True)
+        warning = (f"{_sname(track_id)} not booked: {pad['why']}" if not pad.get("unchecked")
+                   else f"{_sname(track_id)} not booked: liveness could not be checked ({pad['why']}). "
+                        f"Turn on dense landmarks for this feed, or book this person by hand.")
+        print(f"[liveness] {_fname(feed_id)} session {session} {warning} "
+              f"(frames {pad['frames']}, motion {pad['motion']:.4f}, blinks {pad['blinks']})", flush=True)
+        feed = self.feeds.get(feed_id)
+        if feed is not None and hasattr(feed, "_emit"):
+            feed._emit("liveness_block", None, warning, None)
 
     def _attendance_sweep(self):
         if self.attendance is None or time.time() - self._att_sweep < 20.0:
@@ -248,11 +254,19 @@ class Hub:
             fresh = age < 1.0
             frame_wall = time.time() - age
             if fresh:
+                # A new tracking session restarts track ids at 1, so evidence from the
+                # previous session must not be reachable under the same id.
+                session = int(getattr(f, "tracking_session", 0) or 0)
+                if self._feed_session.get(f.id) != session:
+                    self._feed_session[f.id] = session
+                    self.liveness.forget_prefix(f.id)
+                    for old in [k for k in self._pad_said if k[0] == f.id]:
+                        self._pad_said.pop(old, None)
                 for t in visible:
                     if t.person_id is not None:
                         self._last_loc[t.person_id] = (f.id, frame_wall)
                 for t in visible:
-                    self.liveness.observe((f.id, t.id), t.face, frame_wall)
+                    self.liveness.observe((f.id, session, t.id), t.face, frame_wall)
                 if self.attendance is not None:
                     floor = self.memory.th.match if self.memory is not None else None
                     people = []
@@ -262,10 +276,11 @@ class Hub:
                         if floor is not None and float(t.person_score) < floor:
                             continue
                         # A match is not enough - a printout matches too. Book only a face
-                        # the presentation check has seen move or blink.
-                        pad = self.liveness.verdict((f.id, t.id), frame_wall)
-                        if not pad["live"] and not pad["unchecked"]:
-                            self._pad_note(f.id, t.id, pad)
+                        # the presentation check has seen move or blink. If the check has
+                        # no evidence (landmarks off, face too small), fail closed.
+                        pad = self.liveness.verdict((f.id, session, t.id), frame_wall)
+                        if pad["unchecked"] or not pad["live"]:
+                            self._pad_note(f.id, session, t.id, pad)
                             continue
                         people.append((t.person_id, float(t.person_score)))
                     if people:

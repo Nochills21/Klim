@@ -7,6 +7,7 @@ import tempfile
 import time
 import unittest
 import urllib.error
+import urllib.parse
 import urllib.request
 from pathlib import Path
 
@@ -155,6 +156,48 @@ class LanServerTest(unittest.TestCase):
         code, payload = self.json("/api/overview")
         self.assertEqual(code, 401)
         self.assertEqual(payload["need"], "token")
+
+    def raw_post(self, headers: dict, body: bytes = b""):
+        """Send bytes with a hand-written Content-Length, for malformed requests."""
+        import http.client
+        port = urllib.parse.urlsplit(self.base).port
+        conn = http.client.HTTPSConnection("127.0.0.1", port, context=self.context, timeout=5)
+        try:
+            conn.putrequest("POST", "/api/session")
+            for key, value in headers.items():
+                conn.putheader(key, value)
+            conn.endheaders()
+            if body:
+                conn.send(body)
+            response = conn.getresponse()
+            payload = json.loads(response.read() or b"{}")
+            return response.status, payload
+        finally:
+            conn.close()
+
+    def test_a_negative_content_length_is_refused_before_reading(self):
+        code, body = self.raw_post({"Content-Length": "-5"})
+        self.assertEqual(code, 413, body)
+        self.assertFalse(body.get("ok"))
+
+    def test_an_oversized_content_length_is_refused_before_reading(self):
+        code, body = self.raw_post({"Content-Length": "100000"})
+        self.assertEqual(code, 413, body)
+        self.assertIn("4096", body["error"])
+        # the server is still alive and the book still answers
+        code, _payload = self.json("/api/overview")
+        self.assertEqual(code, 200)
+
+    def test_a_non_numeric_content_length_is_refused(self):
+        code, body = self.raw_post({"Content-Length": "lots"})
+        self.assertEqual(code, 413, body)
+
+    def test_a_body_at_the_limit_is_still_read_as_json(self):
+        body = json.dumps({"pin": PIN}).encode()
+        padded = body + b" " * (4096 - len(body))
+        code, payload = self.raw_post({"Content-Length": str(len(padded))}, padded)
+        self.assertEqual(code, 200, payload)
+        self.assertTrue(payload.get("token"))
 
     def test_a_session_call_without_a_pin_is_a_clean_400(self):
         code, body = self.post("/api/session", {})

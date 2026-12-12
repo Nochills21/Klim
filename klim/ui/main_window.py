@@ -932,10 +932,27 @@ class MainWindow(QMainWindow):
                 return
             self.restore_cloud(confirm=bool(rest))
             return
+        if text.lower() == ":consent" or text.lower().startswith(":consent "):
+            from ..assistant import consent
+            want = text[8:].strip().lower()
+            if want in ("yes", "on", "agree"):
+                consent.grant()
+                self.log("OBSERVER", "external AI consent recorded for this Windows account")
+                self.js("G.say('CONSENT RECORDED')")
+            elif want in ("off", "no", "revoke"):
+                consent.revoke()
+                self.log("OBSERVER", "external AI consent withdrawn; the observer will not send anything")
+                self.js("G.say('CONSENT WITHDRAWN')")
+            else:
+                self.log("OBSERVER", consent.DISCLOSURE)
+                self.log("OBSERVER", "type :consent yes to agree, or :consent off to withdraw")
+                self.js("G.say('TYPE :CONSENT YES')")
+            return
         if text.lower().startswith(":key "):
             which = self.observer.set_api_key(text[5:].strip())
             self.log("OBSERVER", f"{which} key stored (encrypted, this PC only) · model {self.observer.model_name}")
-            self.js("G.say('KEY ACCEPTED')")
+            self.log("OBSERVER", "questions are sent to the provider only after :consent yes (type :consent to read)")
+            self.js("G.say('KEY ACCEPTED · :CONSENT TO ENABLE')")
             return
         if self.observer.busy:
             self.js("G.say('PROCESSING PREVIOUS COMMAND')")

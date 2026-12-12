@@ -81,6 +81,8 @@ class TestObserverLoop(unittest.TestCase):
 
     def test_auth_failure_rolls_back_history(self):
         import anthropic
+        from unittest import mock
+        from klim.assistant import consent
         hub = Hub()
         obs = Observer(hub, api_key="sk-invalid", load_saved=False)
         done = threading.Event()
@@ -92,7 +94,8 @@ class TestObserverLoop(unittest.TestCase):
             def create(self, **kw):
                 raise anthropic.APIConnectionError(request=None)
         obs._client = NS(beta=NS(messages=Boom()))
-        obs.ask("hello")
+        with mock.patch.object(consent, "granted", return_value=True):
+            obs.ask("hello")
         self.assertTrue(done.wait(10))
         self.assertIn("CONNECTION", got.get("error", ""))
         self.assertEqual(obs.history, [])

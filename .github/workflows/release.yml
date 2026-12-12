@@ -1,12 +1,14 @@
 name: Release installer
 
-# Builds dist\Klim, wraps it in the NSIS installer, hashes it, uploads it to the
-# release and puts the SHA-256 in the notes. Same steps as running
+# Verifies the models, runs the unit suite, builds dist\Klim, checks the packaged
+# folder, wraps it in the NSIS installer, hashes it, and uploads it to the release
+# repository with the SHA-256 in the notes. Same steps as
 # scripts\release_windows.ps1 on a machine with the tooling.
 #
-# Cross-repository publishing needs a token that can write the release repo:
-# set a RELEASE_TOKEN secret (or RELEASE_REPO variable) in this repository.
-# With neither, it publishes to this repository using GITHUB_TOKEN.
+# Cross-repository publishing needs a token that can write Nochills21/Klim-Releases:
+# set RELEASE_TOKEN (a fine-grained PAT with Contents: read and write on that repo).
+# GITHUB_TOKEN only works for releases in this repository, so the job stops early
+# with a clear message when RELEASE_TOKEN is missing.
 
 on:
   push:
@@ -25,6 +27,8 @@ jobs:
     runs-on: windows-latest
     env:
       GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+      RELEASE_TOKEN: ${{ secrets.RELEASE_TOKEN }}
+      RELEASE_REPO: ${{ vars.RELEASE_REPO || 'Nochills21/Klim-Releases' }}
     steps:
       - uses: actions/checkout@v4
 
@@ -33,13 +37,36 @@ jobs:
           python-version: "3.12"
           cache: pip
 
+      - name: Check release configuration
+        shell: pwsh
+        run: |
+          if (-not $env:RELEASE_TOKEN) {
+            throw "No RELEASE_TOKEN secret. Add a token that can write $env:RELEASE_REPO, or run scripts/release_windows.ps1 locally. Nothing was built."
+          }
+          if ($env:RELEASE_REPO -notmatch '^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$') {
+            throw "RELEASE_REPO '$env:RELEASE_REPO' is not owner/name."
+          }
+          Write-Host "Publishing to $env:RELEASE_REPO"
+
       - name: Build dependencies
         run: |
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-build.txt
 
+      - name: Prepare models
+        run: python tools/setup_models.py
+
+      - name: Verify models and UI assets
+        run: python tools/verify_models.py
+
+      - name: Run the unit test suite
+        run: python -m unittest discover -s tests -t . -v
+
       - name: Package the app
         run: python -m PyInstaller --noconfirm --clean Klim.spec
+
+      - name: Verify the packaged folder
+        run: python tools/verify_build.py
 
       - name: Install NSIS
         run: choco install nsis --yes --no-progress
@@ -51,9 +78,7 @@ jobs:
           if (-not $version -and "${{ github.ref_type }}" -eq "tag") {
             $version = "${{ github.ref_name }}".TrimStart("v")
           }
-          $repo = "${{ vars.RELEASE_REPO }}"
-          if (-not $repo) { $repo = "${{ github.repository }}" }
-          ./scripts/release_windows.ps1 -SkipBuild -Version $version -Repo $repo -Publish
+          ./scripts/release_windows.ps1 -SkipBuild -Version $version -Repo $env:RELEASE_REPO -Publish
 
       - name: Keep the installer with the run
         uses: actions/upload-artifact@v4

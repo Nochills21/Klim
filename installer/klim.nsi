@@ -6,7 +6,7 @@ Unicode true
 !include "klim-firewall.nsh"
 
 !define APP "Klim"
-!define VERSION "0.1.0"
+!define VERSION "0.2.0"
 !define PUBLISHER "Clutch Marks, LLC"
 !define EXE "Klim.exe"
 

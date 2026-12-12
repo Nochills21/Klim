@@ -93,6 +93,10 @@ class Feed:
         self._consecutive_faults = 0
         self._seq = 0
         self.provider = ""
+        # Bumped every time tracking starts or stops. Track ids restart from 1 in a new
+        # session, so anything that remembers per-track history (liveness) keys on this too.
+        self.session = 0
+        self.worker_error = ""
 
     @property
     def name(self) -> str:
@@ -121,6 +125,11 @@ class Feed:
     @property
     def tracking(self) -> bool:
         return self.tracker.active
+
+    @property
+    def tracking_session(self) -> int:
+        """Identity of the current (or last) tracking session; changes on start and stop."""
+        return self.session
 
     def drop_subject(self, sid: int):
         self._remove_cmd.append(sid)
@@ -170,9 +179,39 @@ class Feed:
             self._emit("expired", sid, f"S{sid:02d} released")
         self._prev_states = now_ids
 
-    def _run(self):
+    def _open_worker(self):
+        """Build the analyser and the embedder, releasing half of them if the other fails."""
         analyzer = FaceAnalyzer()
-        embedder = make_embedder()
+        try:
+            embedder = make_embedder()
+        except BaseException:
+            analyzer.close()
+            raise
+        return analyzer, embedder
+
+    def _fail_worker(self, error: BaseException):
+        """A permanent start-up failure: say why, stop capture, and never die silently."""
+        reason = f"{type(error).__name__}: {error}".strip()
+        self.worker_error = reason
+        self.provider = ""
+        try:
+            self.capture.stop()
+        except Exception:
+            pass
+        try:
+            self.capture.stats.status = Status.FAILED
+            self.capture.stats.error = f"analysis could not start: {reason}"
+        except Exception:
+            pass
+        self._emit("worker_failed", None, f"analysis could not start: {reason}")
+        print(f"[{self.name}] analysis could not start: {reason}", flush=True)
+
+    def _run(self):
+        try:
+            analyzer, embedder = self._open_worker()
+        except BaseException as e:
+            self._fail_worker(e)
+            return
         self.tracker.cfg.reacquire_similarity = embedder.profile.reacquire
         self.recogniser = embedder.profile.display
         self.provider = analyzer.provider
@@ -221,11 +260,18 @@ class Feed:
                             analyzer.close()
                         except Exception:
                             pass
-                        analyzer = FaceAnalyzer()
-                        embedder = make_embedder()
+                        try:
+                            analyzer, embedder = self._open_worker()
+                        except BaseException as e:
+                            self._fail_worker(e)
+                            return
+                        self.provider = analyzer.provider
                         self._emit("fault", None, "analysis models reloaded")
         finally:
-            analyzer.close()
+            try:
+                analyzer.close()
+            except Exception:
+                pass
 
     def _process(self, fr, analyzer, embedder, linker):
         t0 = time.perf_counter()
@@ -273,13 +319,15 @@ class Feed:
     def _apply_commands(self):
         cmd, self._tracking_cmd = self._tracking_cmd, None
         if cmd == "start":
+            self.session += 1
             self.tracker.start(time.monotonic())
             self._prev_states = {}
-            self._emit("session_start", None, "tracking session started")
+            self._emit("session_start", None, f"tracking session {self.session} started")
         elif cmd == "stop":
+            self.session += 1
             self.tracker.stop()
             self._prev_states = {}
-            self._emit("session_stop", None, "tracking session ended")
+            self._emit("session_stop", None, f"tracking session {self.session - 1} ended")
         while self._remove_cmd:
             sid = self._remove_cmd.pop()
             self.tracker.remove(sid)

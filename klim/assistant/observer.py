@@ -9,6 +9,7 @@ from typing import Callable
 import anthropic
 
 from ..core.hub import WATCH_KINDS, Hub
+from . import consent
 from . import keys
 from . import openrouter as orr
 from ..ui.overlay import LAYER_HELP
@@ -111,6 +112,22 @@ TOOLS = [
 ]
 
 
+PRIVATE_FIELDS = {"operator_notes"}
+
+
+def _minimise(value):
+    """Strip fields the model does not need before a tool result leaves this PC.
+
+    Operator notes are private remarks about a person. No tool answer needs them to
+    count people, read a shift or explain a match, so they are never transmitted.
+    """
+    if isinstance(value, dict):
+        return {k: _minimise(v) for k, v in value.items() if k not in PRIVATE_FIELDS}
+    if isinstance(value, list):
+        return [_minimise(v) for v in value]
+    return value
+
+
 class Observer:
     def __init__(self, hub: Hub, api_key: str | None = None, load_saved: bool = True):
         self.hub = hub
@@ -168,6 +185,9 @@ class Observer:
         self.or_history = []
 
     def ask(self, text: str):
+        if self.provider != "none" and not consent.granted():
+            self.on_error("EXTERNAL AI NOT CONSENTED - type :consent to read the disclosure, then :consent yes")
+            return
         if not self._busy.acquire(blocking=False):
             self.on_error("busy")
             return
@@ -269,7 +289,7 @@ class Observer:
                     try:
                         data = self.execute(c.name, dict(c.input or {}))
                         results.append({"type": "tool_result", "tool_use_id": c.id,
-                                        "content": json.dumps(data, default=str)})
+                                        "content": json.dumps(_minimise(data), default=str)})
                     except Exception as e:
                         results.append({"type": "tool_result", "tool_use_id": c.id,
                                         "content": f"Error: {e}", "is_error": True})
@@ -346,7 +366,7 @@ class Observer:
                         args = json.loads(fn.get("arguments") or "{}")
                         if not isinstance(args, dict):
                             raise ValueError("arguments must be an object")
-                        out = json.dumps(self.execute(name, args), default=str)
+                        out = json.dumps(_minimise(self.execute(name, args)), default=str)
                     except Exception as e:
                         out = f"Error: {e}"
                     msgs.append({"role": "tool", "tool_call_id": c.get("id", ""), "content": out})

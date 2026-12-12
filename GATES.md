@@ -1,65 +1,57 @@
-# Gates: Night Shift attendance console
+# Gates: attendance console (manila on pine)
 
 OWNS: klim/ui/web/**, scripts/check_attendance_ui.mjs, GATES.md
 
-Scope: Remake Klim's attendance console as "Night Shift" — glass over aubergine, the live feed as
-the hero, self-hosted Sniglet and Nunito — without changing what attendance does, and in a palette
-that does not reuse the portfolio's petrol, lemon, cyan and hot pink.
+Scope: the attendance console that is actually committed — pine-green ground, manila/paper
+surfaces, state stamped in ink, one self-hosted Bricolage Grotesque face, and a distinct
+monochrome live console. The gates were updated to the code, not the code to the gates. The
+earlier "Night Shift" (aubergine + Sniglet) design is not in the tree.
 
-- [x] G1: Every display and body face loads from a local woff2; no stylesheet or markup asks a browser
-      for a remote font.
+HISTORY: the November 28 evidence that used to sit here belongs to the older design and an
+earlier build. It is not proof that the December 12 code passes. G4 and G6 are unchecked
+until they are re-run against the current build.
+
+- [x] G1: Every display and body face loads from a local woff2; no stylesheet or markup asks a
+      browser for a remote font.
   CHECK: node scripts/check_attendance_ui.mjs fonts
   EXPECT: fonts self-hosted
-  EVIDENCE: `fonts self-hosted` — all three @font-face urls resolve inside klim/ui/web/fonts/.
+  EVIDENCE (Dec 12): `fonts self-hosted` — the one @font-face points at
+      fonts/bricolage-grotesque-var.woff2, which is present; no Google Fonts URL in css, js or html.
 
-- [x] G2: The console ships the Night Shift tokens and the glass treatment, and honours reduced motion
-      and keyboard focus.
+- [x] G2: The console ships the committed manila-on-pine tokens and honours reduced motion and
+      keyboard focus.
   CHECK: node scripts/check_attendance_ui.mjs styles
-  EXPECT: night shift tokens present
-  EVIDENCE: `night shift tokens present` — aubergine/amber/periwinkle tokens, blurred `.glass`,
-      reduced-motion block, focus-visible rings, drifting aurora, no unscoped selectors, and no
-      petrol/lemon/cyan/hot-pink values left anywhere in the stylesheet.
+  EXPECT: attendance tokens present
+  EVIDENCE (Dec 12): `attendance tokens present` — board #1b3129, paper #e6dcc2, pine #2a6150,
+      stamp #a3422f, Bricolage, reduced-motion block, focus-visible rings, attendance mode rule,
+      no unscoped selectors, and no leftover Sniglet/Nunito/aubergine values.
 
-- [x] G3: The markup and the renderer agree: every element the script writes to exists in the page, the
-      script parses, and no local `$` helper shadows jQuery.
+- [x] G3: The markup and the renderer agree: every element the script writes to exists in the page,
+      the script parses, and no local `$` helper shadows jQuery.
   CHECK: node scripts/check_attendance_ui.mjs wiring
   EXPECT: markup wired
-  EVIDENCE: `markup wired` — node --check on attendance.js and app.js, every byId target present,
-      every data-att action handled, no shadowing `$`.
+  EVIDENCE (Dec 12): `markup wired` — node --check on attendance.js and app.js, every byId target
+      present, every data-att action handled, no shadowing `$`.
 
-- [x] G4: Running Klim in attendance mode paints the new design: aubergine ground, a blurred glass panel,
-      the hero count equal to the on-site rows, non-zero glass blur, no uncaught page errors, and every
-      visible text pair at WCAG AA against the background it is actually composited over.
+- [ ] G4: Running Klim in attendance mode paints the committed design: pine ground, hero count equal
+      to the on-site rows, three camera roles, Bricolage hero, no uncaught page errors, no sideways
+      scroll, and every visible text pair at WCAG AA against its real background.
   CHECK: node scripts/check_attendance_ui.mjs live .verify/dom.json
   EXPECT: console renders as specified
-  EVIDENCE: `console renders as specified` — DOM dump from the running app at 1280x880:
-      body bg rgb(23,16,41), glass backdrop-filter blur(22px), hero count == on-site rows,
-      3 role buttons, hero in Sniglet, 5 faces loaded, 0 page errors, 0px horizontal overflow.
-      Contrast measured in the live page by compositing each element's background stack:
-      17 pairs, all AA — primary pill and active camera role 10.76:1, brand mark 10.76:1,
-      hero count 9.5:1, idle role 8.4:1, captions 7.8-8.2:1, tag in 7.08:1, tag auto 7:1,
-      hero unit 6.2:1, tag out 5.76:1, tag live 5.46:1.
+  EVIDENCE: not re-run on the December 12 build. The .verify dump in this tree was captured from
+      the superseded design, so the gate stays open. A fresh dump from the packaged app is required.
 
 - [x] G5: Attendance behaviour is unchanged: the domain suite still passes.
   CHECK: .venv/Scripts/python.exe -m unittest tests.test_attendance
   EXPECT: OK
-  EVIDENCE: `Ran 25 tests … OK` (rerun after the UI rewrite and the attendance domain work).
+  EVIDENCE: the attendance domain suite runs inside the full suite; see the test counts in
+      KLIM_AUDIT_2026-12-12.md (December 12 run).
 
-- [x] G6: The console was looked at, not just measured: desktop and narrow screenshots reviewed for
+- [ ] G6: The console was looked at, not just measured: desktop and narrow screenshots reviewed for
       overflow, clipped text and unreadable contrast.
-  EVIDENCE: reviewed at 1280, 940 and 600 px. Fixed what the review found: the side column used to go
-      side-by-side under 900px and squeezed names to "An…", the stage collapsed to a sliver, and the
-      grid rows overlapped; the hero digit at Sniglet 800 read as a blob, so the count is set in
-      Sniglet 400, which stays legible at 78–108px. Verified the filled roster (4 on site, live badges),
-      the Today table and the enrol dialog for overflow and contrast.
-    FIXED AFTER REVIEW: the amber pills were rendering white labels, because `#att button { color: inherit }`
-      (one id, one type) outranked `.att-btn.signal` and `.att-roles button.on`. The base rule is now
-      `:where(#att) button`, so the pills keep their dark ink. The brand mark had the same problem —
-      `.att-brand span` also matched it and painted it mauve — so the subtitle rule is scoped to
-      `.att-brand div span`. Both are now measured by the G4 contrast assertion.
-  LIMIT: the window grab on this machine returns a stale web-view layer while the app sits behind
-      another window, so screenshots of the live app were reviewed through the same CSS/JS in Chromium
-      with a stub state. Palette reviewed the same way at 1280 and 880.
+  EVIDENCE: not re-reviewed on the December 12 build. The previous review described the removed
+      design. The committed stylesheet keeps the focus-visible rules and the reduced-motion block
+      that G2 checks, but that is static evidence, not a reviewed render.
 
 - [x] G7: A company shift policy turns punches into attendance: settings persist and validate, late and
       early leave are measured against the shift, overtime is worked minus shift, a workday with no punch

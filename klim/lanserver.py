@@ -45,6 +45,7 @@ PIN_TRIES = 5
 PIN_LOCK_S = 120.0
 TOKEN_TTL_S = 8 * 3600.0     # a phone has to sign in again after a shift
 TOKEN_TRIES = 10             # bad tokens from one address before it is barred
+MAX_BODY = 4096              # the only POST body is {"pin": "..."}; anything bigger is refused
 MIME = {".html": "text/html; charset=utf-8", ".js": "text/javascript; charset=utf-8",
         ".css": "text/css; charset=utf-8", ".json": "application/json; charset=utf-8",
         ".webmanifest": "application/manifest+json; charset=utf-8", ".png": "image/png",
@@ -443,6 +444,21 @@ def _handler(app: LanServer):
                 except Exception:
                     pass
 
+        def _body_length(self) -> int | None:
+            """A bounded, non-negative Content-Length, or None when the request is not usable.
+
+            A missing header means an empty body. A negative or oversized value is refused
+            before a single byte is read, so a bad request cannot make the server wait.
+            """
+            raw = self.headers.get("Content-Length")
+            if raw is None or raw.strip() == "":
+                return 0
+            try:
+                length = int(raw.strip())
+            except ValueError:
+                return None
+            return length if 0 <= length <= MAX_BODY else None
+
         def do_POST(self):
             split = urllib.parse.urlsplit(self.path)
             if split.path != "/api/session":
@@ -453,8 +469,12 @@ def _handler(app: LanServer):
             if wait > 0:
                 self._refuse(wait)
                 return
+            length = self._body_length()
+            if length is None:
+                self.close_connection = True
+                self._json(413, {"ok": False, "error": "request body must be 0-4096 bytes"})
+                return
             try:
-                length = min(int(self.headers.get("Content-Length") or 0), 4096)
                 body = json.loads(self.rfile.read(length) or b"{}")
                 if not isinstance(body, dict) or "pin" not in body:
                     raise ValueError("no pin")

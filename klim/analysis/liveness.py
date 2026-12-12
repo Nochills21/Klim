@@ -116,8 +116,9 @@ class Liveness:
         flexing screen) - though the face inside it does not
       * a person who stands perfectly still for the whole window and does not
         blink, who is denied rather than admitted
-      * an install with the landmark mesh turned off: it reports `unchecked`
-        and the hub books, because there is no evidence either way
+      * an install with the landmark mesh turned off: it reports `unchecked`,
+        and the attendance gate now fails closed - the face is not booked and
+        the operator is told why. Normal tracking and face memory still work.
     """
 
     def __init__(self, settings: LivenessSettings | None = None):
@@ -148,6 +149,13 @@ class Liveness:
     def forget(self, key) -> None:
         with self._lock:
             self._samples.pop(key, None)
+
+    def forget_prefix(self, prefix) -> None:
+        """Drop every key whose first element is `prefix`, for a feed's old sessions."""
+        with self._lock:
+            for key in [k for k in self._samples
+                        if isinstance(k, tuple) and len(k) > 1 and k[0] == prefix]:
+                self._samples.pop(key, None)
 
     def verdict(self, key, now: float) -> dict:
         """`live` is what the gate acts on; `why` says which way it went."""
