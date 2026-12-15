@@ -1,5 +1,7 @@
 # KLIM Design System — Track C
 
+> **Superseded in part.** Phase 6 implements the current identity: evergreen ink, warm ivory, sage, amber and rust. See `docs/UI_REDESIGN.md` and `klim/ui/web/tokens.css`. This document remains as the earlier design study.
+
 ## Purpose
 Define a coherent visual identity and screen system for Klim as professional enterprise attendance software. The goal is a distinctive, consistent, restraint-forward identity that works across the desktop app, overlays, and the attendance console.
 

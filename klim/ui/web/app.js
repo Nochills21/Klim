@@ -364,7 +364,7 @@ function renderMemory(m) {
     lastGalleryHtml = lastHeadHtml = lastReviewHtml = "";
   }
   var h = '<div class="mem-head"><span class="ttl">FACE_MEMORY</span><span class="meta">' + m.stats.profiles + " PROFILES · " +
-    m.stats.sightings + ' VISITS · ENCRYPTED · LOCAL ONLY</span><span style="flex:1"></span>' +
+    m.stats.sightings + ' VISITS · LOCAL ONLY</span><span style="flex:1"></span>' +
     '<span class="btn' + (m.enabled ? "" : " on") + '" data-action="mem_toggle">' + (m.enabled ? "PAUSE RECOGNITION" : "RESUME RECOGNITION") + "</span>" +
     (m.dup_count ? '<span class="btn' + (m.reviewing ? " on" : "") + '" data-action="mem_review">' + m.dup_count + " POSSIBLE DUPLICATE" + (m.dup_count > 1 ? "S" : "") + "</span>" : "") +
     (m.certain ? '<span class="btn" data-action="mem_merge_certain">MERGE ' + m.certain + " CERTAIN</span>" : "") +
@@ -417,7 +417,9 @@ function renderGallery(back) {
     shown.forEach(function (p) {
       var t = thumbCache[p.id];
       h += '<div class="pcard' + (p.id === m.selected ? " sel" : "") + '" data-action="mem_page" data-person="' + p.id + '" title="OPEN PROFILE">' +
-        '<div class="ph">' + (t ? '<img src="' + t + '">' : "") + (p.live ? '<span class="live">IN VIEW</span>' : "") +
+        '<div class="ph">' + (t ? '<img src="' + t + '">'
+          : '<span class="ini">' + esc(String(p.label || p.code).split(/\s+/).map(function (s) { return s.charAt(0); }).join("").slice(0, 2).toUpperCase()) + "</span>") +
+          (p.live ? '<span class="live">IN VIEW</span>' : "") +
         (p.alert ? '<span class="watch">WATCHLIST</span>' : "") + '<span class="open">OPEN PROFILE &rsaquo;</span></div>' +
         '<div class="nm"><b>' + esc(p.code) + "</b> " + esc(p.label) + "</div>" +
         '<div class="mt">SEEN ' + p.sightings + "× · LAST " + esc(p.last) + "</div></div>";
@@ -569,7 +571,7 @@ function renderPage(d) {
   });
   h += '<div class="pp-three">' + pblk("OFTEN SEEN WITH", "SAME CAMERA, SAME TIME", wb) + pblk("LOOK-ALIKES", "CLOSEST OTHER PROFILES", lb) +
        pblk("OPERATOR NOTES", "LOCAL ONLY", nb) + "</div>";
-  h += '<div class="pp-foot">ENCRYPTED AT REST (DPAPI) &middot; STORED ON THIS MACHINE ONLY &middot; MODEL ' + esc(d.model.toUpperCase()) + "</div></div>";
+  h += '<div class="pp-foot">LOCAL ONLY &middot; KEYS PROTECTED (DPAPI) &middot; MODEL ' + esc(d.model.toUpperCase()) + "</div></div>";
   if (h !== lastPageHtml) {
     var sc = $("#memview").scrollTop();
     $("#memview").html(h).scrollTop(sc);

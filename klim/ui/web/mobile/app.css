@@ -1,11 +1,9 @@
-/* Klim tracking, on the phone.
+/* KLIM tracking, on the phone.
 
-   Built from the punch clock, not from a dashboard kit: manila card stock on a
-   pine board, states stamped in ink, figures in one grotesque. Everything is
-   flat; separation comes from card tone and a hairline, never a shadow.
-
-   Radii nest by exactly 6px: card 20 -> tile 14 -> chip 8. A tile that sits in a
-   card is therefore concentric with it, and every corner of every box is equal. */
+   The same instrument as the console and the door: ivory card stock on a deep
+   evergreen board, sage for present, amber for late, rust for refused.
+   Everything is flat; tone and a hairline separate things, never a shadow.
+   Small radii, large tap targets, one readable interface face. */
 
 @font-face {
   font-family: "Bricolage";
@@ -17,26 +15,29 @@
 }
 
 :root {
-  --board: #1b3129;        /* pine board the cards lie on */
-  --board-2: #152721;
-  --paper: #e6dcc2;        /* manila card */
-  --paper-up: #f2eada;     /* a tile that sits proud on the card */
-  --paper-down: #d8ccae;   /* a recessed tile */
-  --paper-alt: #dfd3b6;    /* a row that is neither raised nor recessed */
-  --ink: #23231c;
-  --ink-2: #5e5947;
-  --ink-3: #645d4a;
-  --line: #c6b998;
-  --line-soft: #d3c7a8;
-  --pine: #2a6150;         /* in, present, primary */
-  --pine-wash: rgba(42, 97, 80, .12);
-  --stamp: #a3422f;        /* late, absent, refused */
-  --stamp-wash: rgba(163, 66, 47, .12);
-  --on-board: #e6dcc2;
-  --on-board-dim: #9eb5a8;
-  --r-lg: 20px;
-  --r-md: 14px;
-  --r-sm: 8px;
+  /* mirror of tokens.css: the phone page is served from its own folder */
+  --board: #0e1b16;        /* the dark instrument surround */
+  --board-2: #13241d;
+  --paper: #f2ebdd;        /* ivory card */
+  --paper-up: #f8f3e8;     /* a tile that sits proud on the card */
+  --paper-down: #e6ddca;   /* a recessed tile */
+  --paper-alt: #ece4d4;    /* a row that is neither raised nor recessed */
+  --ink: #14211b;
+  --ink-2: #4d5a51;
+  --ink-3: #6b766c;
+  --line: #cdc0a8;
+  --line-soft: #dbd0bb;
+  --pine: #3f6a55;         /* in, present, primary */
+  --pine-wash: rgba(63, 106, 85, .12);
+  --stamp: #a8492f;        /* late, absent, refused */
+  --stamp-wash: rgba(168, 73, 47, .12);
+  --amber: #c08329;
+  --amber-wash: rgba(192, 131, 41, .14);
+  --on-board: #f2ebdd;
+  --on-board-dim: #a9bcae;
+  --r-lg: 7px;
+  --r-md: 4px;
+  --r-sm: 3px;
 }
 
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -48,7 +49,7 @@ html, body {
   min-height: 100%;
   background: var(--board);
   color: var(--on-board);
-  font-family: "Bricolage", -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
   font-size: 16px;
   line-height: 1.45;
   font-synthesis: none;
@@ -77,15 +78,16 @@ body {
 .brand { display: flex; align-items: center; gap: 12px; min-width: 0; }
 
 .mark {
-  width: 40px; height: 40px; flex: 0 0 40px;
+  width: 38px; height: 38px; flex: 0 0 38px;
   display: grid; place-items: center;
-  border-radius: var(--r-md);
+  border-radius: var(--r-sm);
   background: var(--paper);
   color: var(--ink);
-  font-size: 20px; font-weight: 700; line-height: 1;
+  font-family: "Bricolage", sans-serif;
+  font-size: 19px; font-weight: 700; line-height: 1;
 }
 
-.brand div b { display: block; font-size: 19px; font-weight: 700; letter-spacing: -.02em; }
+.brand div b { display: block; font-family: "Bricolage", sans-serif; font-size: 19px; font-weight: 700; letter-spacing: .1em; }
 .brand div span { display: block; font-size: 11.5px; font-weight: 500; color: var(--on-board-dim); }
 
 .live {
@@ -379,7 +381,7 @@ td.num { font-variant-numeric: tabular-nums; }
   padding: 11px 13px;
   border-radius: var(--r-md);
   background: var(--paper);
-  border: 1px solid rgba(163, 66, 47, .45);
+  border: 1px solid rgba(168, 73, 47, .45);
   color: var(--stamp);
   font-size: 13px; font-weight: 500; line-height: 1.4;
   z-index: 6;
@@ -394,9 +396,7 @@ td.num { font-variant-numeric: tabular-nums; }
   position: fixed; inset: 0; z-index: 20;
   display: grid; place-items: center;
   padding: 20px;
-  background: rgba(15, 26, 22, .78);
-  -webkit-backdrop-filter: blur(6px);
-  backdrop-filter: blur(6px);
+  background: rgba(9, 18, 14, .86);
 }
 
 .sheet .card { width: 100%; max-width: 380px; padding: 20px; }

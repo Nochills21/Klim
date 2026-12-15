@@ -1,11 +1,11 @@
-/* Klim attendance, at the door.
+/* KLIM attendance, at the door.
 
-   The same materials as the phone: manila cards on a pine board, state stamped in
-   ink, one grotesque for every word and figure. Flat throughout - tone and a
-   hairline separate things, nothing is lifted with a shadow.
+   The same materials as the console and the phone: warm ivory paper on a deep
+   evergreen board, sage for present, amber for late, rust for refused. Flat
+   throughout - tone and a hairline separate things, nothing is lifted.
 
-   Radii nest by exactly 6px: card 20 -> tile 14 -> chip 8, so a tile inside a card
-   is concentric with it and every corner of a box is equal. Scoped to #att. */
+   Small radii only: this is an instrument panel, not a card dashboard.
+   Scoped to #att; tokens come from tokens.css. */
 
 @font-face {
   font-family: "Bricolage";
@@ -17,30 +17,33 @@
 }
 
 #att {
-  --board: #1b3129;
-  --board-2: #152721;
-  --paper: #e6dcc2;
-  --paper-up: #f2eada;
-  --paper-down: #d8ccae;
-  --paper-alt: #dfd3b6;
-  --ink: #23231c;
-  --ink-2: #5e5947;
-  --ink-3: #645d4a;
-  --line: #c6b998;
-  --line-soft: #d3c7a8;
-  --pine: #2a6150;
-  --pine-wash: rgba(42, 97, 80, .12);
-  --stamp: #a3422f;
-  --stamp-wash: rgba(163, 66, 47, .12);
-  --on-board: #e6dcc2;
-  --on-board-dim: #9eb5a8;
-  --r-lg: 20px;
-  --r-md: 14px;
-  --r-sm: 8px;
+  /* alias the shared tokens so the console, the door and the phone stay one system */
+  --board: var(--k-ink);
+  --board-2: var(--k-ink-2);
+  --paper: var(--k-ivory);
+  --paper-up: var(--k-ivory-up);
+  --paper-down: var(--k-ivory-down);
+  --paper-alt: var(--k-ivory-alt);
+  --ink: var(--k-text);
+  --ink-2: var(--k-text-2);
+  --ink-3: var(--k-text-3);
+  --line: var(--k-line);
+  --line-soft: var(--k-line-soft);
+  --pine: var(--k-sage-ink);
+  --pine-wash: var(--k-sage-wash);
+  --stamp: var(--k-rust);
+  --stamp-wash: var(--k-rust-wash);
+  --amber: var(--k-amber);
+  --amber-wash: var(--k-amber-wash);
+  --on-board: var(--k-on-dark);
+  --on-board-dim: var(--k-on-dark-2);
+  --r-lg: 4px;
+  --r-md: 3px;
+  --r-sm: 2px;
 
   position: fixed; inset: 0; z-index: 30; display: none; flex-direction: column;
   background: var(--board); color: var(--on-board);
-  font-family: "Bricolage", -apple-system, "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-family: "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
   font-size: 13.5px; line-height: 1.45; overflow: hidden;
   font-variant-numeric: tabular-nums;
   font-synthesis: none;
@@ -50,24 +53,24 @@
 body.mode-attendance #att { display: flex; }
 body.mode-attendance #app { display: none; }
 #att *, #att *::before, #att *::after { box-sizing: border-box; }
-#att h2 { margin: 0; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
+#att h2 { margin: 0; font-family: "Bricolage", "Segoe UI", sans-serif; font-size: 15px; font-weight: 600; letter-spacing: -.01em; }
 #att p { margin: 0; }
 :where(#att) button { font: inherit; color: inherit; }
 
 /* ------------------------------------------------------------------- top */
 .att-bar {
   position: relative; z-index: 2; flex: 0 0 66px; display: flex; align-items: center; gap: 16px;
-  padding: 0 22px; border-bottom: 1px solid #26403a;
+  padding: 0 22px; border-bottom: 1px solid #2b4538;
   background: var(--board-2);
 }
 .att-brand { display: flex; align-items: center; gap: 11px; }
 .att-mark {
-  width: 34px; height: 34px; border-radius: var(--r-md); display: grid; place-items: center;
-  font-weight: 700; font-size: 17px; line-height: 1; letter-spacing: -.03em;
-  color: var(--ink); background: var(--paper);
+  width: 32px; height: 32px; border-radius: var(--r-sm); display: grid; place-items: center;
+  font-family: "Bricolage", sans-serif; font-weight: 700; font-size: 16px; line-height: 1;
+  letter-spacing: -.03em; color: var(--ink); background: var(--paper);
 }
 .att-brand div { display: flex; flex-direction: column; line-height: 1.15; }
-.att-brand b { font-weight: 700; font-size: 16px; letter-spacing: -.02em; }
+.att-brand b { font-family: "Bricolage", sans-serif; font-weight: 700; font-size: 16px; letter-spacing: .1em; }
 .att-brand div span { font-size: 11px; color: var(--on-board-dim); }
 
 .att-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -80,19 +83,19 @@ body.mode-attendance #app { display: none; }
 .att-cloud.off i { background: var(--on-board-dim); opacity: .55; }
 .att-cloud.bad i { background: #d08a6f; }
 .att-clock {
-  font-weight: 700; font-size: 19px; letter-spacing: -.02em;
-  color: var(--on-board); padding-right: 6px;
+  font-family: "Bricolage", sans-serif; font-weight: 600; font-size: 19px;
+  letter-spacing: -.01em; color: var(--on-board); padding-right: 6px;
 }
 #att-phone.off { opacity: .55; }
 
 .att-btn {
-  border: 1px solid #2e4a41; background: transparent; color: var(--on-board);
-  border-radius: var(--r-md); padding: 8px 14px; font-size: 12.5px; font-weight: 500;
+  border: 1px solid #2b4538; background: transparent; color: var(--on-board);
+  border-radius: var(--r-sm); padding: 7px 13px; font-size: 12px; font-weight: 500;
   cursor: pointer; transition: background .15s, border-color .15s, color .15s;
   white-space: nowrap;
 }
-.att-btn:hover { background: #223b33; border-color: #3a5a4f; }
-.att-btn:active { background: #26423a; }
+.att-btn:hover { background: #1c3329; border-color: #3d5c4d; }
+.att-btn:active { background: #234032; }
 .att-btn.signal {
   background: var(--paper); border-color: var(--paper); color: var(--ink); font-weight: 600;
 }
@@ -101,7 +104,7 @@ body.mode-attendance #app { display: none; }
 .att-btn.ghost:hover { background: #223b33; }
 .att-btn:focus-visible, .att-seg button:focus-visible, .att-roles button:focus-visible,
 .att-select:focus-visible, .att-x:focus-visible, .att-pick:focus-visible {
-  outline: 2px solid #8fbf9f; outline-offset: 2px;
+  outline: 2px solid #8fb9a0; outline-offset: 2px;
 }
 
 /* --------------------------------------------------------------- structure */
@@ -129,7 +132,7 @@ body.mode-attendance #app { display: none; }
 .stage { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 12px 12px 0; }
 .stage-top { display: flex; align-items: center; gap: 10px; padding: 2px 4px 11px; flex-wrap: wrap; }
 .stage-dot {
-  width: 8px; height: 8px; border-radius: 50%; background: var(--line); flex: 0 0 8px;
+  width: 7px; height: 7px; border-radius: 50%; background: var(--line); flex: 0 0 7px;
 }
 .stage-dot.live { background: var(--pine); }
 .stage-top b { font-weight: 600; font-size: 14.5px; letter-spacing: -.01em; color: var(--ink); }
@@ -177,8 +180,8 @@ body.att-has-feed #atthole > .stage-empty { display: none; }
 .today-body { flex: 1; min-height: 0; overflow: auto; }
 .att-table { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .att-table th {
-  position: sticky; top: 0; z-index: 1; text-align: left; font-weight: 600; font-size: 10.5px;
-  color: var(--ink-2); padding: 8px 18px;
+  position: sticky; top: 0; z-index: 1; text-align: left; font-weight: 600; font-size: 9.5px;
+  letter-spacing: .1em; text-transform: uppercase; color: var(--ink-2); padding: 8px 18px;
   background: var(--paper-down);
   border-bottom: 1px solid var(--line);
 }
@@ -200,7 +203,8 @@ body.att-has-feed #atthole > .stage-empty { display: none; }
 .hero-sub { font-size: 11.5px; font-weight: 500; color: var(--ink-2); }
 .hero-num { display: flex; align-items: baseline; gap: 8px; margin-top: 2px; line-height: 1; }
 .hero-num span.count {
-  font-weight: 700; font-size: 40px; letter-spacing: -.04em; color: var(--ink);
+  font-family: "Bricolage", sans-serif; font-weight: 600; font-size: 38px;
+  letter-spacing: -.04em; color: var(--ink);
 }
 .hero-num em { font-style: normal; font-weight: 500; font-size: 13px; color: var(--ink-2); }
 .hero-num span.pop { animation: att-pop .5s cubic-bezier(.2, .7, .2, 1); }
@@ -304,8 +308,7 @@ body.att-has-feed #atthole > .stage-empty { display: none; }
 
 .att-scrim {
   position: fixed; inset: 0; z-index: 50; display: flex; align-items: center; justify-content: center;
-  padding: 24px; background: rgba(15, 26, 22, .78);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  padding: 24px; background: rgba(9, 18, 14, .84);
 }
 .att-scrim.hidden { display: none; }
 .att-dialog {
@@ -359,7 +362,7 @@ body.att-has-feed #atthole > .stage-empty { display: none; }
 #att.reporting .att-grid { display: none; }
 #att.reporting .report { display: flex; }
 #att .report-head { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
-#att .report-head h2 { font-size: 21px; letter-spacing: -.02em; color: var(--on-board); }
+#att .report-head h2 { font-family: "Bricolage", sans-serif; font-size: 21px; letter-spacing: -.02em; color: var(--on-board); }
 #att .month-nav {
   display: flex; align-items: center; gap: 4px; padding: 3px; border-radius: var(--r-md);
   background: var(--paper); border: 1px solid var(--line);
@@ -369,7 +372,7 @@ body.att-has-feed #atthole > .stage-empty { display: none; }
   border-radius: var(--r-sm); cursor: pointer; font-size: 16px; line-height: 1;
 }
 #att .month-nav button:hover { background: var(--paper-down); color: var(--ink); }
-#att .month-nav button:focus-visible { outline: 2px solid var(--pine); outline-offset: 1px; }
+#att .month-nav button:focus-visible { outline: 2px solid #8fb9a0; outline-offset: 1px; }
 #att .month-nav b {
   font-weight: 600; font-size: 13px; color: var(--ink);
   padding: 0 8px; min-width: 128px; text-align: center;
@@ -423,8 +426,8 @@ body.att-has-feed #atthole > .stage-empty { display: none; }
 }
 #att .day-edit { opacity: .6; }
 #att .day-row:hover .day-edit { opacity: 1; }
-.att-tag.late { color: var(--stamp); background: var(--stamp-wash); border-color: rgba(163, 66, 47, .32); }
-.att-tag.absent { color: var(--stamp); background: var(--stamp-wash); border-color: rgba(163, 66, 47, .36); }
+.att-tag.late { color: var(--amber); background: var(--amber-wash); border-color: rgba(192, 131, 41, .36); }
+.att-tag.absent { color: var(--stamp); background: var(--stamp-wash); border-color: rgba(168, 73, 47, .36); }
 .att-tag.leave { color: var(--ink-2); background: var(--paper-down); border-color: var(--line); }
 #att .st-days { display: flex; gap: 6px; flex-wrap: wrap; }
 #att .st-day {

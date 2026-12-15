@@ -1,0 +1,83 @@
+/* KLIM design tokens.
+
+   One system for the console, the door screen and the phone. Deep evergreen for
+   structure, warm ivory for information, sage for "working", amber for "look at
+   this", rust only for a refused or failed act. Flat by default; a hairline does
+   the separating, not a shadow. */
+
+:root {
+  /* --- colour ------------------------------------------------------------ */
+  --k-ink: #0c1713;
+  --k-ink-2: #14231d;
+  --k-panel: #16281f;
+  --k-panel-2: #1c3228;
+  --k-panel-3: #24402f;
+
+  --k-ivory: #f2ebdd;
+  --k-ivory-up: #f8f3e8;
+  --k-ivory-down: #e6ddca;
+  --k-ivory-alt: #ece4d4;
+
+  --k-text: #14211b;
+  --k-text-2: #4d5a51;
+  --k-text-3: #6b766c;
+  --k-on-dark: #f2ebdd;
+  --k-on-dark-2: #a9bcae;
+  --k-on-dark-3: #7f9488;
+
+  --k-line: #cdc0a8;
+  --k-line-soft: #dbd0bb;
+  --k-line-dark: #2b4538;
+  --k-line-dark-soft: #223a2e;
+
+  --k-sage: #6f947e;
+  --k-sage-ink: #3f6a55;
+  --k-sage-wash: rgba(63, 106, 85, 0.12);
+  --k-amber: #c08329;
+  --k-amber-ink: #8a5a14;
+  --k-amber-wash: rgba(192, 131, 41, 0.14);
+  --k-rust: #a8492f;
+  --k-rust-wash: rgba(168, 73, 47, 0.12);
+
+  /* --- type -------------------------------------------------------------- */
+  --k-font-display: "Bricolage", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
+  --k-font-ui: "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
+  --k-font-data: "Bricolage", "Consolas", ui-monospace, monospace;
+
+  --k-fs-11: 10.5px;
+  --k-fs-12: 11.5px;
+  --k-fs-13: 12.5px;
+  --k-fs-14: 13.5px;
+  --k-fs-16: 15px;
+  --k-fs-20: 19px;
+  --k-fs-28: 26px;
+
+  --k-track: 0.12em;
+
+  /* --- space and shape --------------------------------------------------- */
+  --k-1: 2px;
+  --k-2: 4px;
+  --k-3: 8px;
+  --k-4: 12px;
+  --k-5: 16px;
+  --k-6: 22px;
+  --k-7: 32px;
+
+  --k-r-1: 2px;
+  --k-r-2: 3px;
+  --k-r-3: 5px;
+
+  --k-ctl: 30px;
+  --k-focus: 0 0 0 2px var(--k-ivory), 0 0 0 3px var(--k-sage-ink);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+::selection { background: var(--k-sage); color: var(--k-ivory); }

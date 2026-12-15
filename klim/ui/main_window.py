@@ -150,7 +150,7 @@ class MainWindow(QMainWindow):
         s = self.page.settings()
         s.setAttribute(QWebEngineSettings.LocalContentCanAccessFileUrls, True)
         s.setAttribute(QWebEngineSettings.ShowScrollBars, False)
-        self.page.setBackgroundColor("#ffffff")
+        self.page.setBackgroundColor("#f2ebdd")  # ivory, see tokens.css
         self.bridge = Bridge()
         self.channel = QWebChannel(self.page)
         self.channel.registerObject("bridge", self.bridge)

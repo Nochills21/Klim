@@ -1,4 +1,4 @@
-// Gate checks for the shipped attendance console: manila-on-pine, Bricolage.
+// Gate checks for the shipped attendance console: evergreen/ivory, Bricolage, one token set.
 //
 // These assertions describe the stylesheet that is actually in klim/ui/web, not an
 // older design. The live check needs a DOM dump from a running app; until one is
@@ -35,8 +35,12 @@ if (mode === "fonts") {
   }
   console.log("fonts self-hosted");
 } else if (mode === "styles") {
-  for (const token of ["--board: #1b3129", "--paper: #e6dcc2", "--pine: #2a6150", "--stamp: #a3422f"]) {
+  for (const token of ["--board: var(--k-ink)", "--paper: var(--k-ivory)", "--pine: var(--k-sage-ink)", "--stamp: var(--k-rust)"]) {
     assert(css.includes(token), `missing token ${token}`);
+  }
+  const tokens = readFileSync(`${WEB}/tokens.css`, "utf8");
+  for (const token of ["--k-ink: #0c1713", "--k-ivory: #f2ebdd", "--k-sage-ink: #3f6a55", "--k-amber: #c08329"]) {
+    assert(tokens.includes(token), `tokens.css is missing ${token}`);
   }
   assert(/"Bricolage"/.test(css), "the stylesheet does not use the Bricolage face");
   for (const gone of ["#171029", "--night-800", "Sniglet", "Nunito"]) {
@@ -72,7 +76,7 @@ if (mode === "fonts") {
   assert(file && existsSync(file), `missing DOM dump ${file}`);
   const d = JSON.parse(readFileSync(file, "utf8"));
   assert(d.mode === "attendance", `app is in ${d.mode}, not attendance`);
-  assert(d.bg === "rgb(27, 49, 41)", `ground is ${d.bg}, expected pine rgb(27, 49, 41)`);
+  assert(d.bg === "rgb(14, 27, 22)", `ground is ${d.bg}, expected evergreen rgb(14, 27, 22)`);
   assert(d.count === d.rows, `hero says ${d.count} in but ${d.rows} rows are on site`);
   assert(d.roles === 3, `expected three camera roles, found ${d.roles}`);
   assert(d.feeds === 0 || d.feed !== "No camera", `a feed is connected but the stage says ${d.feed}`);

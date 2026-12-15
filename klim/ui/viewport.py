@@ -15,7 +15,7 @@ from . import assets as A
 from .overlay import (Layers, Xf, ago, draw_crosshair_grid, draw_dossier, draw_face, draw_scan, draw_trail,
                       shadow_text, tag)
 
-PAGE_BG = QColor(244, 244, 244)
+PAGE_BG = QColor(230, 221, 202)  # ivory-down, matches tokens.css
 
 
 def to_qimage(arr: np.ndarray) -> QImage:

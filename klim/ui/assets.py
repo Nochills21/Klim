@@ -10,12 +10,15 @@ ASSETS = WEB / "assets"
 IMG = ASSETS / "img"
 FONTS = [WEB / "fonts" / "bricolage-grotesque-var.ttf"]
 
-WHITE = QColor(255, 255, 255)
-BLACK = QColor(0, 0, 0)
-RED = QColor(255, 0, 0, 204)
-GREY = QColor(150, 150, 150)
-DIM = QColor(255, 255, 255, 110)
-YELLOW = QColor(229, 255, 0, 204)
+# KLIM palette, shared with the web console (tokens.css). Ivory text on evergreen
+# tags, sage for recognised, amber for attention, rust for refused.
+WHITE = QColor(242, 235, 221)      # ivory
+BLACK = QColor(12, 23, 19)         # ink
+RED = QColor(168, 73, 47, 235)     # rust
+GREY = QColor(160, 172, 162)
+DIM = QColor(242, 235, 221, 120)
+YELLOW = QColor(192, 131, 41, 235)  # amber
+SAGE = QColor(111, 148, 126)
 
 _families: dict[str, str] = {}
 
