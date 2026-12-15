@@ -422,6 +422,7 @@
   function renderReport(att) {
     var r = att.report;
     byId("att").classList.toggle("reporting", !!r);
+    if (window.__reportHole) setTimeout(window.__reportHole, 0);
     if (!r) return;
     byId("att-month").textContent = r.label;
     var t = r.totals || {};

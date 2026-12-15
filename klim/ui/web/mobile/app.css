@@ -24,14 +24,15 @@
   --paper-alt: #ece4d4;    /* a row that is neither raised nor recessed */
   --ink: #14211b;
   --ink-2: #4d5a51;
-  --ink-3: #6b766c;
+  --ink-3: #59645a;
   --line: #cdc0a8;
   --line-soft: #dbd0bb;
-  --pine: #3f6a55;         /* in, present, primary */
+  --pine: #38614d;         /* in, present, primary */
   --pine-wash: rgba(63, 106, 85, .12);
-  --stamp: #a8492f;        /* late, absent, refused */
+  --stamp: #9c3f28;        /* late, absent, refused */
   --stamp-wash: rgba(168, 73, 47, .12);
   --amber: #c08329;
+  --amber-ink: #7a4e0e;
   --amber-wash: rgba(192, 131, 41, .14);
   --on-board: #f2ebdd;
   --on-board-dim: #a9bcae;
@@ -93,13 +94,13 @@ body {
 .live {
   display: flex; align-items: center; gap: 7px; flex: 0 0 auto;
   padding: 6px 10px;
-  border: 1px solid #2e4a41;
+  border: 1px solid #2b4538;
   border-radius: var(--r-sm);
   color: var(--on-board-dim);
   font-size: 12px; font-weight: 500;
 }
 .live i { width: 6px; height: 6px; border-radius: 50%; background: #8fbf9f; }
-.live.stale i { background: #d08a6f; }
+.live.stale i { background: var(--amber); }
 
 /* ----------------------------------------------------------------- cards */
 .glass {
@@ -169,7 +170,7 @@ body {
 }
 .stats span { display: block; margin-top: 2px; font-size: 11px; font-weight: 500; color: var(--ink-2); }
 
-#mtotals { margin: 0 0 14px; }
+#mtotals { margin: 0 0 14px; grid-template-columns: repeat(2, 1fr); }
 
 /* --------------------------------------------------------------- headings */
 .head {
@@ -416,7 +417,7 @@ td.num { font-variant-numeric: tabular-nums; }
   font-variant-numeric: tabular-nums;
 }
 .sheet input::placeholder { font-size: 15px; font-weight: 500; letter-spacing: .02em; color: var(--ink-3); }
-.sheet input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px rgba(42, 97, 80, .18); }
+.sheet input:focus { outline: none; border-color: var(--pine); box-shadow: 0 0 0 3px rgba(56, 97, 77, .22); }
 
 .sheet .go {
   width: 100%;

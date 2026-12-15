@@ -14,7 +14,7 @@ FONTS = [WEB / "fonts" / "bricolage-grotesque-var.ttf"]
 # tags, sage for recognised, amber for attention, rust for refused.
 WHITE = QColor(242, 235, 221)      # ivory
 BLACK = QColor(12, 23, 19)         # ink
-RED = QColor(168, 73, 47, 235)     # rust
+RED = QColor(156, 63, 40, 235)     # rust
 GREY = QColor(160, 172, 162)
 DIM = QColor(242, 235, 221, 120)
 YELLOW = QColor(192, 131, 41, 235)  # amber

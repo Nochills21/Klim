@@ -39,7 +39,7 @@ if (mode === "fonts") {
     assert(css.includes(token), `missing token ${token}`);
   }
   const tokens = readFileSync(`${WEB}/tokens.css`, "utf8");
-  for (const token of ["--k-ink: #0c1713", "--k-ivory: #f2ebdd", "--k-sage-ink: #3f6a55", "--k-amber: #c08329"]) {
+  for (const token of ["--k-ink: #0c1713", "--k-ivory: #f2ebdd", "--k-sage-ink: #38614d", "--k-amber: #c08329", "--k-rust: #9c3f28"]) {
     assert(tokens.includes(token), `tokens.css is missing ${token}`);
   }
   assert(/"Bricolage"/.test(css), "the stylesheet does not use the Bricolage face");

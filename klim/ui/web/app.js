@@ -6,6 +6,10 @@ var state = {};
 
 function esc(s) { return String(s == null ? "" : s).replace(/[&<>"]/g, function (c) {
   return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]; }); }
+function initialsOf(label, code) {
+  var parts = String(label || code || "?").trim().split(/\s+/);
+  return parts.map(function (w) { return w.charAt(0); }).join("").slice(0, 2).toUpperCase();
+}
 function send(name, args) { if (bridge) bridge.action(JSON.stringify({ name: name, args: args || {} })); }
 $.fn.textWidth = function () {
   var org = $(this).html(); $(this).html("<span>" + org + "</span>");
@@ -19,7 +23,12 @@ new QWebChannel(qt.webChannelTransport, function (ch) {
       ? document.getElementById("atthole") : document.getElementById("hole");
     if (!el || !bridge) return;
     var r = el.getBoundingClientRect();
-    if (r.width < 2 || r.height < 2) return;
+    // A collapsed stage (for example while the timesheet is open) must move the native
+    // feed widget away; otherwise its last geometry keeps painting over the report.
+    if (r.width < 2 || r.height < 2) {
+      bridge.hole(0, 0, 0, 0);
+      return;
+    }
     bridge.hole(Math.round(r.left), Math.round(r.top), Math.round(r.width), Math.round(r.height));
   };
   new ResizeObserver(window.__reportHole).observe(document.getElementById("hole"));
@@ -339,8 +348,8 @@ function renderMemSum(s) {
   var m = s.memory_summary || {};
   if (!m.available) { $("#memsum").html("UNAVAILABLE"); return; }
   $("#memsum").html(
-    "STATUS ........ " + (m.upgrading !== null && m.upgrading !== undefined ? '<span style="color:#ff4a4a">UPGRADING ' + m.upgrading + "%</span>"
-                                : (m.enabled ? "RECOGNISING" : '<span style="color:#ff4a4a">PAUSED</span>')) + "<br>" +
+    "STATUS ........ " + (m.upgrading !== null && m.upgrading !== undefined ? '<span style="color:var(--k-amber)">UPGRADING ' + m.upgrading + "%</span>"
+                                : (m.enabled ? "RECOGNISING" : '<span style="color:var(--k-amber)">PAUSED</span>')) + "<br>" +
     "PROFILES ...... " + m.profiles + "<br>SIGHTINGS ..... " + m.sightings +
     '<div class="btnrow"><span class="btn" data-action="mode" data-mode="memory">OPEN</span>' +
     '<span class="btn' + (m.enabled ? "" : " on") + '" data-action="mem_toggle">' + (m.enabled ? "PAUSE" : "RESUME") + "</span></div>");
@@ -468,7 +477,9 @@ function renderPage(d) {
     '<span class="btn" data-action="mem_merge" data-person="' + d.id + '">MERGE INTO...</span>' +
     '<span class="btn red" data-action="mem_forget" data-person="' + d.id + '">FORGET</span></div>';
 
-  var idb = '<div class="pp-photo">' + (d.thumb ? '<img src="' + d.thumb + '">' : "") + '<span class="tag">' + esc(d.code) + "</span>" +
+  var idb = '<div class="pp-photo' + (d.thumb ? "" : " noimg") + '">' +
+    (d.thumb ? '<img src="' + d.thumb + '">' : '<span class="pp-initials">' + esc(initialsOf(d.label, d.code)) + "</span>") +
+    '<span class="tag">' + esc(d.code) + "</span>" +
     (live ? '<span class="tag live">IN VIEW</span>' : "") + "</div>";
   d.stats.forEach(function (r) { idb += pkv(r[0], r[1], r[0] === "POSSIBLE SIGHTINGS" && r[1] !== "0" ? "hot" : ""); });
 
@@ -584,7 +595,7 @@ function renderRecent(m) {
   h += '<div class="sec-title">RECENTLY SEEN</div>';
   (m.recent || []).forEach(function (p) {
     h += '<div class="recent' + (m.page && p.id === m.page.id ? " sel" : "") + '" data-action="mem_page" data-person="' + p.id + '">' +
-      (p.thumb ? '<img src="' + p.thumb + '">' : '<div class="noimg"></div>') + '<div><b>' + esc(p.code) + "</b> " + esc(p.name !== p.code ? p.name : "") +
+      (p.thumb ? '<img src="' + p.thumb + '">' : '<div class="noimg">' + esc(initialsOf(p.name !== p.code ? p.name : "", p.code)) + '</div>') + '<div><b>' + esc(p.code) + "</b> " + esc(p.name !== p.code ? p.name : "") +
       "<br><span>" + (p.live ? "<em>IN VIEW</em>" : esc(p.ago)) + "</span></div></div>";
   });
   $("#persondetail").html(h);

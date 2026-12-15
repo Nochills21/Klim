@@ -51,6 +51,24 @@ class DesignSystemTest(unittest.TestCase):
         self.assertNotIn("VISITS · ENCRYPTED", js)
         self.assertNotIn("ENCRYPTED AT REST (DPAPI)", js)
         self.assertIn("KEYS PROTECTED (DPAPI)", js)
+        self.assertNotIn("#ff4a4a", js, "the old alert red is back in inline console state")
+
+    def test_collapsed_stage_moves_the_native_feed_away(self):
+        js = (WEB / "app.js").read_text(encoding="utf-8")
+        self.assertIn("bridge.hole(0, 0, 0, 0)", js,
+                      "a zero-size stage must park the Qt feed; otherwise it paints over the timesheet")
+        att = (WEB / "attendance.js").read_text(encoding="utf-8")
+        self.assertIn('classList.toggle("reporting", !!r);', att)
+        self.assertIn("window.__reportHole", att)
+
+    def test_profile_header_is_not_sticky_and_phone_meta_uses_new_theme(self):
+        css = (WEB / "app.css").read_text(encoding="utf-8")
+        head = css[css.index(".pp-head {"):css.index(".pp-code")]
+        self.assertNotIn("sticky", head, "sticky dossier header clips its first row")
+        html = (WEB / "mobile" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('content="#0e1b16"', html)
+        manifest = (WEB / "mobile" / "manifest.webmanifest").read_text(encoding="utf-8")
+        self.assertIn('"theme_color": "#0e1b16"', manifest)
 
 
 if __name__ == "__main__":

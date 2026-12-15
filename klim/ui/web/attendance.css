@@ -34,6 +34,7 @@
   --stamp: var(--k-rust);
   --stamp-wash: var(--k-rust-wash);
   --amber: var(--k-amber);
+  --amber-ink: var(--k-amber-ink);
   --amber-wash: var(--k-amber-wash);
   --on-board: var(--k-on-dark);
   --on-board-dim: var(--k-on-dark-2);
@@ -426,7 +427,7 @@ body.att-has-feed #atthole > .stage-empty { display: none; }
 }
 #att .day-edit { opacity: .6; }
 #att .day-row:hover .day-edit { opacity: 1; }
-.att-tag.late { color: var(--amber); background: var(--amber-wash); border-color: rgba(192, 131, 41, .36); }
+.att-tag.late { color: var(--amber-ink, var(--k-amber-ink)); background: var(--amber-wash); border-color: rgba(192, 131, 41, .36); }
 .att-tag.absent { color: var(--stamp); background: var(--stamp-wash); border-color: rgba(168, 73, 47, .36); }
 .att-tag.leave { color: var(--ink-2); background: var(--paper-down); border-color: var(--line); }
 #att .st-days { display: flex; gap: 6px; flex-wrap: wrap; }

@@ -37,7 +37,7 @@ class ShowcaseVerifyTest(unittest.TestCase):
                       "--pine: var(--k-sage-ink)", "--stamp: var(--k-rust)"):
             self.assertIn(token, css, f"stylesheet is missing the checked token {token}")
         tokens = (WEB / "tokens.css").read_text(encoding="utf-8")
-        for token in ("--k-ink: #0c1713", "--k-ivory: #f2ebdd", "--k-sage-ink: #3f6a55",
+        for token in ("--k-ink: #0c1713", "--k-ivory: #f2ebdd", "--k-sage-ink: #38614d",
                       "--k-amber: #c08329"):
             self.assertIn(token, tokens, f"tokens.css is missing {token}")
         self.assertNotIn("Sniglet", css, "the superseded Night Shift theme is back")

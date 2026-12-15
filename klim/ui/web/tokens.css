@@ -20,7 +20,7 @@
 
   --k-text: #14211b;
   --k-text-2: #4d5a51;
-  --k-text-3: #6b766c;
+  --k-text-3: #59645a;
   --k-on-dark: #f2ebdd;
   --k-on-dark-2: #a9bcae;
   --k-on-dark-3: #7f9488;
@@ -31,12 +31,12 @@
   --k-line-dark-soft: #223a2e;
 
   --k-sage: #6f947e;
-  --k-sage-ink: #3f6a55;
+  --k-sage-ink: #38614d;
   --k-sage-wash: rgba(63, 106, 85, 0.12);
   --k-amber: #c08329;
-  --k-amber-ink: #8a5a14;
+  --k-amber-ink: #7a4e0e;
   --k-amber-wash: rgba(192, 131, 41, 0.14);
-  --k-rust: #a8492f;
+  --k-rust: #9c3f28;
   --k-rust-wash: rgba(168, 73, 47, 0.12);
 
   /* --- type -------------------------------------------------------------- */
